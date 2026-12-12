@@ -15,7 +15,16 @@ const AGENTS: Record<string, { model: string; tools: string }> = {
   "review-code": { model: "sonnet", tools: REVIEW_TOOLS },
   approver: { model: "inherit", tools: REVIEW_TOOLS },
 };
-const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+const STAGES = ["queued", "spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+
+const SKILL = ".claude/skills/factory/SKILL.md";
+
+// The only JSON block in a file that holds a job.
+async function jobExample(path: string) {
+  const block = (await read(path)).match(/```json\n([\s\S]*?)```/)?.[1] ?? "";
+  const parsed = JSON.parse(block);
+  return parsed.jobs?.[0] ?? parsed;
+}
 
 function frontmatter(source: string): Record<string, string> {
   const block = source.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
@@ -38,12 +47,14 @@ test("F1 the seven agents match the table in spec 02", async () => {
 });
 
 test("F2 SKILL.md is person-only and names every agent, stage and command", async () => {
-  const skill = await read(".claude/skills/factory/SKILL.md");
+  const skill = await read(SKILL);
   expect(frontmatter(skill)["disable-model-invocation"]).toBe("true");
+  expect(frontmatter(skill)["argument-hint"]).toContain("| all |");
   const names = [
     ...[...Object.keys(AGENTS), ...STAGES].map((name) => `\`${name}\``),
     "`/factory <feature>`",
     "`/factory next`",
+    "`/factory all`",
     "`/factory approve <job-id>`",
     "`/factory rework <job-id> <note>`",
   ];
@@ -94,7 +105,26 @@ test("the dashboard has one URL in the Makefile, AGENTS.md and SKILL.md", async 
   }
 });
 
-test("the dashboard has a column for every stage", async () => {
+test("the dashboard has a column and a readable name for every stage", async () => {
   const html = await read("factory/dashboard.html");
-  expect(html).toContain(`const STAGES = ${JSON.stringify(STAGES).replaceAll(",", ", ")};`);
+  const names = JSON.parse(html.match(/const STAGES = (\{[\s\S]*?\});/)?.[1] ?? "{}");
+  expect(Object.keys(names)).toEqual(STAGES);
+  expect(Object.values(names)).toEqual(
+    ["Queued", "Spec", "Build", "Review", "Decision", "Merged", "PR open", "Needs you"],
+  );
+});
+
+test("the job examples in SKILL.md and spec 02 have the same fields", async () => {
+  const job = await jobExample(SKILL);
+  expect(job.feature).toEqual(expect.any(String));
+  expect(job.stage_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  expect(STAGES).toContain(job.stage);
+  expect(Object.keys(await jobExample("spec/02-factory.md"))).toEqual(Object.keys(job));
+});
+
+test("SKILL.md states the limit on running jobs once", async () => {
+  const skill = await read(SKILL);
+  expect(skill.match(/\bthree\b/gi)).toHaveLength(1);
+  expect(skill).toContain("At most three jobs run at once.");
+  expect(skill).not.toMatch(/one job at a time/i);
 });
