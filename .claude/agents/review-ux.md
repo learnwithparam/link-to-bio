@@ -30,6 +30,7 @@ API=$(wt step eval "{{ ('ux-api-' ~ branch) | hash_port }}")
 ```
 
 - Run each server in the background. `bun run start` serves the build that the builder's `make check` left behind.
+- Wait until the page returns 200. The first `cargo run` compiles, and until it finishes the page returns 503.
 - Shell variables do not last between commands, so set `PAGE` and `API` in each one that needs them.
 - If a port is taken, add `-2` to the role, as in `ux-page-2-`, and try again.
 - Open the page with a command-line browser if one is installed, in a session of your own, such as `playwright-cli -s=ux-<job-id>`. Run it from the job folder, so its files stay out of the worktree. With no browser, read the HTML with `curl` and say so in your notes.

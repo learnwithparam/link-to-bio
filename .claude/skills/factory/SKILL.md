@@ -117,9 +117,9 @@ A job id is `NNN-slug`. `NNN` is one more than the highest number in the board, 
 
 For `MERGE` and `/factory approve`. Approval accepts the risk, not a failing gate.
 
-1. In the root checkout, check that it is on `main`. If `factory/backlog.md` changed, commit that file and nothing else: `git commit -m "Update factory backlog" -- factory/backlog.md`.
-2. Run `git fetch origin`, then `git merge origin/main`.
-3. In the worktree, run `git merge main`, then `make check`. This tests the exact result before `main` gets it.
+1. In the root checkout, check that it is on `main`. Run `git fetch origin`, then `git merge origin/main`.
+2. In the worktree, run `git merge main`, then `make check`. This tests the result before `main` gets it.
+3. In the root checkout, if `factory/backlog.md` changed, commit that file and nothing else: `git commit -m "Update factory backlog" -- factory/backlog.md`. Do this only after the gate passes, so a red gate leaves `main` unchanged.
 4. In the root checkout, run `git merge --no-ff factory/<job-id>`, then `git push origin main`.
 5. Run `wt remove factory/<job-id> --foreground --reap --no-hooks`. If the branch is on the remote, run `git push origin --delete factory/<job-id>`. Set stage `merged` and clear `reason`.
 
