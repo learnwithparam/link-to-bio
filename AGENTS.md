@@ -4,6 +4,7 @@ A link-in-bio app.
 
 - `web/`: Astro. Bun installs, builds and serves it. No API routes here.
 - `api/`: Rust (axum, tokio). All data, auth and business logic.
+- `factory/`: the board, dashboard and backlog for `/factory`, which builds a feature from spec to merge. Its steps are in `.claude/skills/factory/SKILL.md`.
 
 ## Commands
 
@@ -13,9 +14,13 @@ Use `bun` and `bunx`, never npm, pnpm or yarn.
 
 - `web/`: `bunx astro check`, `bun run build`, `bun test`
 - `api/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+- `factory/`: `bun test`
 
 `make dev` runs both: the page at `http://127.0.0.1:8082/learnwithparam`, the API on 8083.
+Set `WEB_PORT` and `API_PORT` to change them, such as to run a worktree beside `main`.
 `API_ADDR` sets where the API listens, and `API_URL` tells `web/` where to find it.
+
+`make factory` serves the dashboard at `http://127.0.0.1:8084/dashboard.html`.
 
 Done means `make check` passes with no warnings and you ran the changed page or route.
 

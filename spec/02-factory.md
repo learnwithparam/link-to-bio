@@ -292,9 +292,9 @@ wt switch --create factory/<job-id> --base origin/main --path .claude/worktrees/
 
 **Merge**, for `MERGE` and `/factory approve`:
 
-1. In the root checkout, commit `factory/backlog.md` if it changed, and nothing else.
-2. Run `git fetch origin` and `git merge origin/main`.
-3. In the worktree, run `git merge main`, then `make check`. This tests the exact result before `main` changes.
+1. In the root checkout, run `git fetch origin` and `git merge origin/main`.
+2. In the worktree, run `git merge main`, then `make check`. This tests the result before `main` changes.
+3. In the root checkout, commit `factory/backlog.md` if it changed, and nothing else. This waits for the gate, because a red one must leave `main` unchanged.
 4. In the root checkout, run `git merge --no-ff factory/<job-id>`, then `git push origin main`.
 5. Run `wt remove factory/<job-id> --foreground --reap --no-hooks`. It removes the worktree, stops servers left running in it, and deletes the branch only if it is merged. Delete the remote branch if there is one. Set the stage to `merged`.
 
@@ -363,19 +363,19 @@ The request left these open or in conflict. Change them here before building.
 
 ### Files (`bun test` in `factory/`, run by `make check`)
 
-- [ ] F1. All seven agent files exist, each `name` matches its filename, and model and tools match the table above.
-- [ ] F2. `SKILL.md` sets `disable-model-invocation: true` and names every agent file, stage and command.
-- [ ] F3. `git check-ignore` matches `factory/board.json`, `factory/jobs/x/spec.md` and `.claude/worktrees/x`, and does not match `dashboard.html`, `backlog.md` or the agent files.
-- [ ] F4. `dashboard.html` loads nothing from another host, never uses `innerHTML`, and every color in its `:root` matches `design.md`.
+- [x] F1. All seven agent files exist, each `name` matches its filename, and model and tools match the table above.
+- [x] F2. `SKILL.md` sets `disable-model-invocation: true` and names every agent file, stage and command.
+- [x] F3. `git check-ignore` matches `factory/board.json`, `factory/jobs/x/spec.md` and `.claude/worktrees/x`, and does not match `dashboard.html`, `backlog.md` or the agent files.
+- [x] F4. `dashboard.html` loads nothing from another host, never uses `innerHTML`, and every color in its `:root` matches `design.md`.
 
 ### Dashboard (by hand, with a sample board)
 
-- [ ] D1. One job in each of the seven stages appears in the right column with the right badge.
-- [ ] D2. Editing `board.json` moves a card and fills a chip within 3 seconds, with no reload.
-- [ ] D3. A two-round job shows two rows of chips, and round 1 keeps its `CHANGES`.
-- [ ] D4. A job file containing `<script>` and `<img onerror>` shows as text and runs nothing.
-- [ ] D5. Missing board, empty board and stopped server each show their message.
-- [ ] D6. An accessibility scan reports no WCAG AA violations, and the keyboard opens and closes the panel.
+- [x] D1. One job in each of the seven stages appears in the right column with the right badge.
+- [x] D2. Editing `board.json` moves a card and fills a chip within 3 seconds, with no reload.
+- [x] D3. A two-round job shows two rows of chips, and round 1 keeps its `CHANGES`.
+- [x] D4. A job file containing `<script>` and `<img onerror>` shows as text and runs nothing.
+- [x] D5. Missing board, empty board and stopped server each show their message.
+- [x] D6. An accessibility scan reports no WCAG AA violations, and the keyboard opens and closes the panel.
 
 ### Loop (real runs of `/factory`)
 
@@ -394,6 +394,6 @@ L1 and L2 push to the public repo. Run them with real features from the backlog,
 
 ### Done
 
-- [ ] `make check` passes with no warnings and runs the factory tests. This change adds `check-factory`, `factory`, `WEB_PORT` and `API_PORT` to the `Makefile`.
-- [ ] `AGENTS.md` describes `factory/`, `make factory` and the `bun test` in `factory/`.
+- [x] `make check` passes with no warnings and runs the factory tests. This change adds `check-factory`, `factory`, `WEB_PORT` and `API_PORT` to the `Makefile`.
+- [x] `AGENTS.md` describes `factory/`, `make factory` and the `bun test` in `factory/`.
 - [ ] Every dashboard and loop check passes.

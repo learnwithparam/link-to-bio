@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<link rel="icon" href="data:,">
+<title>Software factory</title>
+<style>
+  /* Copied from design.md. factory.test.ts checks the colors. */
+  :root {
+    --color-forest: #254F1A;
+    --color-lime: #D2E823;
+    --color-lilac: #E9C0E9;
+    --color-burgundy: #780016;
+    --color-stone: #F3F3F1;
+    --color-white: #FFFFFF;
+    --color-ink: #1E2330;
+    --color-slate: #535862;
+
+    --font: system-ui, sans-serif;
+    --text-display: 800 clamp(1.625rem, 4vw, 2rem) / 1.12 var(--font);
+    --text-heading: 700 1rem / 1.3 var(--font);
+    --text-body: 400 0.875rem / 1.45 var(--font);
+    --text-label: 700 0.75rem / 1.2 var(--font);
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+
+    --radius-sm: 8px;
+    --radius-lg: 20px;
+    --radius-pill: 9999px;
+    --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+    --duration-base: 220ms;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+
+  body {
+    min-height: 100vh;
+    padding: var(--space-6);
+    background: var(--color-forest);
+    color: var(--color-white);
+    font: var(--text-body);
+  }
+
+  h1, h2 { color: var(--color-lime); }
+  h1 { font: var(--text-display); letter-spacing: -0.02em; }
+  h2, h3 { font: var(--text-heading); letter-spacing: -0.01em; }
+
+  .legend { margin-top: var(--space-2); }
+  #status { margin-top: var(--space-4); font: var(--text-heading); }
+  #status:empty { display: none; }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--space-6) var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  ul { display: grid; gap: var(--space-3); margin-top: var(--space-3); padding: 0; list-style: none; }
+
+  .card {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-white);
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+    transition: transform var(--duration-base) var(--ease-out-smooth);
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card:active { transform: scale(0.985); }
+  .card.needs-human { background: var(--color-burgundy); color: var(--color-white); }
+
+  /* The button covers the whole card, so a click anywhere opens the panel. */
+  .card button { padding: 0; border: 0; background: none; color: inherit; font: var(--text-heading); text-align: start; cursor: pointer; }
+  .card button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .card button:focus-visible { outline: none; }
+  .card:has(button:focus-visible) { outline: 2px solid var(--color-lime); outline-offset: 3px; }
+  .card a { position: relative; z-index: 1; color: inherit; font-weight: 700; }
+  a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+  .badge, .chip { border-radius: var(--radius-pill); font: var(--text-label); white-space: nowrap; }
+  .badge { padding: var(--space-1) var(--space-2); letter-spacing: 0.06em; }
+  .badge.low { background: var(--color-forest); color: var(--color-white); }
+  .badge.med { background: var(--color-lilac); color: var(--color-ink); }
+  .badge.high { background: var(--color-burgundy); color: var(--color-white); }
+  .needs-human .badge.high { background: var(--color-white); color: var(--color-ink); }
+
+  .round { display: flex; align-items: center; gap: 2px; font: var(--text-label); white-space: nowrap; }
+  .chip { padding: var(--space-1); border: 1px solid transparent; }
+  .chip.PENDING { background: var(--color-stone); color: var(--color-slate); }
+  .chip.PASS { background: var(--color-forest); color: var(--color-white); }
+  .chip.CHANGES { background: var(--color-burgundy); color: var(--color-white); }
+  .needs-human .chip { border-color: currentColor; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  dialog {
+    width: min(50rem, calc(100% - 2 * var(--space-4)));
+    max-height: calc(100% - 2 * var(--space-6));
+    margin: auto;
+    padding: var(--space-6);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+  dialog::backdrop { background: var(--color-ink); opacity: 0.7; }
+  dialog h2 { color: inherit; overflow-wrap: anywhere; }
+  dialog header { display: flex; justify-content: space-between; align-items: start; gap: var(--space-4); }
+  dialog h3 { margin-top: var(--space-6); }
+  dialog pre {
+    margin-top: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-stone);
+    font: 400 0.8125rem / 1.5 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #close { padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--color-forest); color: var(--color-white); font: var(--text-heading); cursor: pointer; }
+  dialog :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Software factory</h1>
+  <p class="legend">Reviews: S security, U UX, I UI, C code. ✓ pass, ✗ changes, … pending.</p>
+  <p id="status" role="status"></p>
+  <div id="board"></div>
+</main>
+
+<dialog id="panel" aria-labelledby="panel-title">
+  <header>
+    <h2 id="panel-title"></h2>
+    <button id="close" type="button">Close</button>
+  </header>
+  <div id="files"></div>
+</dialog>
+
+<script type="module">
+  const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+  const REVIEWERS = [["security", "S", "Security"], ["ux", "U", "UX"], ["ui", "I", "UI"], ["code", "C", "Code"]];
+  const MARKS = { PENDING: "…", PASS: "✓", CHANGES: "✗" };
+  const BADGES = { low: "low", medium: "med", high: "high" };
+  const POLL_MS = 2000;
+  const TIMEOUT_MS = 5000;
+
+  const byId = (id) => document.getElementById(id);
+  const [board, status, panel, files] = ["board", "status", "panel", "files"].map(byId);
+
+  /* All text goes in through textContent, so a job file can never run as HTML. */
+  function el(tag, className = "", text = "") {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  /* The file's text, or null if it does not exist. Throws if the server is gone. */
+  async function read(path) {
+    const response = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response.text();
+  }
+
+  const jobFile = (job, path) => `jobs/${encodeURIComponent(job.id)}/${path}`;
+
+  /* The board holds only the current round. Earlier verdicts are final, so each is read once. */
+  const verdicts = new Map();
+  async function verdict(job, round, reviewer) {
+    if (round === job.round) return job.reviews[reviewer];
+    const path = jobFile(job, `round-${round}/review-${reviewer}.md`);
+    if (!verdicts.has(path)) {
+      const line = (await read(path))?.split("\n", 1)[0].trim();
+      const found = line?.match(/^VERDICT: (PASS|CHANGES)$/)?.[1];
+      if (!found) return "PENDING";
+      verdicts.set(path, found);
+    }
+    return verdicts.get(path);
+  }
+
+  async function roundRow(job, round) {
+    const row = el("div", "round", `R${round}`);
+    for (const [key, letter, name] of REVIEWERS) {
+      const value = await verdict(job, round, key);
+      const chip = el("span", `chip ${value}`);
+      chip.title = `${name}: ${value}`;
+      const short = el("span", "", `${letter}${MARKS[value]}`);
+      short.ariaHidden = "true";
+      chip.append(short, el("span", "sr-only", chip.title));
+      row.append(chip);
+    }
+    return row;
+  }
+
+  function prLink(job) {
+    if (!job.pr_url || URL.parse(job.pr_url)?.protocol !== "https:") return [];
+    const link = el("a", "", "Pull request");
+    link.href = job.pr_url;
+    link.rel = "noopener noreferrer";
+    link.append(el("span", "sr-only", ` for ${job.id}`));
+    return [link];
+  }
+
+  async function card(job) {
+    const item = el("li", `card ${job.stage}`);
+    const open = el("button", "", job.id);
+    open.type = "button";
+    open.dataset.job = job.id;
+    open.ariaHasPopup = "dialog";
+    open.addEventListener("click", () => openPanel(job));
+    item.append(open);
+
+    const badge = BADGES[job.risk];
+    if (badge) {
+      const node = el("span", `badge ${badge}`, badge);
+      node.append(el("span", "sr-only", " risk"));
+      item.append(node);
+    }
+    for (let round = 1; round <= job.round; round++) item.append(await roundRow(job, round));
+    if (job.stage === "needs-human" && job.reason) item.append(el("p", "", job.reason));
+    item.append(...prLink(job));
+    return item;
+  }
+
+  async function column(stage, jobs) {
+    const section = el("section");
+    const list = el("ul");
+    for (const job of jobs.filter((entry) => entry.stage === stage)) list.append(await card(job));
+    section.append(el("h2", "", `${stage} (${list.children.length})`));
+    if (list.children.length) section.append(list);
+    return section;
+  }
+
+  function focusCard(id) {
+    [...board.querySelectorAll("button")].find((button) => button.dataset.job === id)?.focus();
+  }
+
+  async function render(jobs) {
+    const columns = jobs.length ? await Promise.all(STAGES.map((stage) => column(stage, jobs))) : [];
+    const focused = document.activeElement?.dataset.job;
+    board.replaceChildren(...columns);
+    if (focused) focusCard(focused);
+  }
+
+  function setStatus(text) {
+    if (status.textContent !== text) status.textContent = text;
+  }
+
+  let shown;
+  async function poll() {
+    try {
+      const text = (await read("board.json")) ?? '{"jobs":[]}';
+      const { jobs } = JSON.parse(text);
+      if (text !== shown) {
+        await render(jobs);
+        shown = text;
+      }
+      setStatus(jobs.length ? "" : "No jobs yet. Run /factory to start one.");
+    } catch (error) {
+      console.error(error);
+      setStatus("Disconnected");
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  let openJob;
+  async function openPanel(job) {
+    openJob = job.id;
+    byId("panel-title").textContent = job.id;
+    files.replaceChildren(el("p", "", "Loading…"));
+    panel.showModal();
+
+    /* A rework note lands in the round after the current one. */
+    const rounds = Array.from({ length: job.round + 1 }, (_, index) => `round-${index + 1}`);
+    const paths = [
+      "spec.md",
+      "build.md",
+      ...rounds.flatMap((round) => [
+        `${round}/rework.md`,
+        ...REVIEWERS.map(([key]) => `${round}/review-${key}.md`),
+      ]),
+      "decision.md",
+    ];
+    let nodes;
+    try {
+      const texts = await Promise.all(paths.map((path) => read(jobFile(job, path))));
+      nodes = paths.flatMap((path, index) =>
+        texts[index] === null ? [] : [el("h3", "", path), el("pre", "", texts[index])],
+      );
+      if (!nodes.length) nodes = [el("p", "", "No files yet.")];
+    } catch (error) {
+      console.error(error);
+      nodes = [el("p", "", "Could not load this job's files. Is the server running?")];
+    }
+    if (openJob === job.id) files.replaceChildren(...nodes);
+  }
+
+  byId("close").addEventListener("click", () => panel.close());
+  panel.addEventListener("click", (event) => {
+    if (event.target === panel) panel.close();
+  });
+  panel.addEventListener("close", () => focusCard(openJob));
+
+  poll();
+</script>
+</body>
+</html>
