@@ -33,6 +33,8 @@ pub struct Link {
     pub description: Option<&'static str>,
     pub price_usd: Option<u32>,
     pub url: &'static str,
+    /// An allowlisted provider URL shows a widget; `None` shows an ordinary link.
+    pub embed_url: Option<&'static str>,
 }
 
 pub fn find(username: &str) -> Option<&'static Profile> {
@@ -52,6 +54,7 @@ const fn offer(
         description: Some(description),
         price_usd: Some(price_usd),
         url,
+        embed_url: None,
     }
 }
 
@@ -62,6 +65,7 @@ const fn social(id: &'static str, title: &'static str, url: &'static str) -> Lin
         description: None,
         price_usd: None,
         url,
+        embed_url: None,
     }
 }
 

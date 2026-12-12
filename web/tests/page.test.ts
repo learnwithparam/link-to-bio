@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { Glob } from "bun";
 import fixture from "../../api/tests/fixtures/profile.json";
 
 // Builds the site and runs the real server against a stub API.
@@ -164,6 +165,71 @@ test.each([404, 500])(
     expect(await select(html, "button, dialog, script")).toEqual([]);
   },
 );
+
+function withEmbed(title: string) {
+  const embed = {
+    id: "intro-video",
+    title,
+    description: null,
+    price_usd: null,
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    embed_url: "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
+  };
+  const [first, ...rest] = fixture.groups[1]!.links;
+  const groups = fixture.groups.map((group) =>
+    group.id === "workshops" ? { ...group, links: [first, embed, ...rest] } : group,
+  );
+  return { embed, first: first!, rest, profile: { ...fixture, groups } };
+}
+
+test("003 C5 C6 C7 renders an embed between two cards", async () => {
+  const { embed, first, rest, profile } = withEmbed("Intro video");
+  const { html } = await load(() => Response.json(profile));
+
+  const rel = "noopener noreferrer nofollow ugc";
+  const items = await select(html, "ul.cards > li > a, ul.cards > li > iframe");
+  expect<unknown>(
+    items.map(({ attrs }) => attrs.src ?? attrs.href),
+  ).toEqual([first.url, embed.embed_url, embed.url, ...rest.map(({ url }) => url)]);
+  expect(await select(html, "ul.cards > li")).toHaveLength(4);
+  expect(await select(html, "ul.cards")).toHaveLength(1);
+
+  expect(items[1]?.attrs).toMatchObject({
+    src: embed.embed_url,
+    title: "Intro video",
+    loading: "lazy",
+    referrerpolicy: "strict-origin-when-cross-origin",
+    sandbox:
+      "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox",
+  });
+  expect(items[2]?.text).toBe("Intro video");
+  expect(items[2]?.attrs).toMatchObject({ href: embed.url, rel });
+});
+
+test("003 C8 escapes markup in an embed title", async () => {
+  const { profile } = withEmbed('"><script>alert(1)</script>');
+  const { html } = await load(() => Response.json(profile));
+  expect(await select(html, "iframe")).toHaveLength(1);
+  // Only the share script: the title adds no element.
+  expect(await select(html, "script")).toHaveLength(1);
+  const items = await select(html, "ul.cards > li > a");
+  expect(items[1]?.text).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+});
+
+test("003 C8 no source file uses set:html", async () => {
+  const src = `${webDir}src/`;
+  const files = [...new Glob("**/*").scanSync(src)];
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    expect({ file, found: (await Bun.file(src + file).text()).includes("set:html") })
+      .toEqual({ file, found: false });
+  }
+});
+
+test("003 C9 the standard fixture renders no iframe", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  expect(await select(html, "iframe")).toEqual([]);
+});
 
 test("does not render a group with no links", async () => {
   const profile = structuredClone(fixture);

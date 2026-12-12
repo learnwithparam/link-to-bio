@@ -1,0 +1,82 @@
+---
+import { embedProvider } from "../lib/embed";
+
+interface Props {
+  title: string;
+  url: string;
+  embedUrl: string;
+}
+
+const { title, url, embedUrl } = Astro.props;
+---
+
+{/* allow-same-origin gives the widget its own origin, which is never this one. */}
+<iframe
+  class={embedProvider(embedUrl)}
+  src={embedUrl}
+  title={title}
+  loading="lazy"
+  referrerpolicy="strict-origin-when-cross-origin"
+  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+></iframe>
+<a href={url} rel="noopener noreferrer nofollow ugc">{title}</a>
+
+<style>
+  iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+  }
+
+  .youtube {
+    aspect-ratio: var(--embed-youtube-ratio);
+  }
+
+  .substack {
+    height: var(--embed-substack-height);
+  }
+
+  .calendly {
+    height: var(--embed-calendly-height);
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--touch-target);
+    margin-top: var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--text-on-dark);
+    font: var(--text-heading-sm);
+    letter-spacing: var(--text-heading-sm-tracking);
+    transition: color var(--duration-fast) var(--ease-out-smooth);
+  }
+
+  a:hover {
+    color: var(--accent-primary);
+  }
+
+  a:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    a {
+      transition:
+        color var(--duration-fast) var(--ease-out-smooth),
+        transform var(--duration-base) var(--ease-out-smooth);
+    }
+
+    a:hover {
+      transform: var(--hover-lift);
+    }
+
+    a:active {
+      transform: var(--press-scale);
+    }
+  }
+</style>
