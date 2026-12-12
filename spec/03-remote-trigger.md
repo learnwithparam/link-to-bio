@@ -113,7 +113,7 @@ These are not settled by the docs. If one fails, change this spec before buildin
 
 - [x] R1. `make check` passes. The docs warn that Bun can have trouble fetching packages through the cloud proxy.
 - [x] R2. The factory's agents start, and the builder can be resumed with `SendMessage`.
-- [ ] R3. `gh api` can open a PR.
+- [x] R3. `gh api` can open a PR.
 
 ### Files (`bun test` in `factory/`, run by `make check`)
 
