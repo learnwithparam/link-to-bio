@@ -78,6 +78,11 @@
   --touch-target: 44px;
   --avatar-size: 96px;
 
+  /* Embeds */
+  --embed-youtube-ratio: 16 / 9;
+  --embed-substack-height: 320px;
+  --embed-calendly-height: 700px;
+
   /* Share modal */
   --share-width: 400px;
   --share-qr-size: 200px;

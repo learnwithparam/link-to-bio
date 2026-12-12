@@ -104,12 +104,74 @@ mod tests {
     #[tokio::test]
     async fn a4_only_offers_have_a_description_and_price() {
         for group in groups().await {
-            let is_offer = group["id"] != "social";
             for link in links(&group) {
+                let is_offer = group["id"] != "social" && link["embed_url"].is_null();
                 assert_eq!(link["description"].is_string(), is_offer, "{link}");
                 assert_eq!(link["price_usd"].is_u64(), is_offer, "{link}");
                 assert_eq!(link["description"].is_null(), !is_offer, "{link}");
                 assert_eq!(link["price_usd"].is_null(), !is_offer, "{link}");
+            }
+        }
+    }
+
+    /// The forms that `web/src/lib/embed.ts` accepts at run time.
+    fn is_allowed_embed(url: &str) -> bool {
+        let Some((host, path)) = url
+            .strip_prefix("https://")
+            .and_then(|rest| rest.split_once('/'))
+        else {
+            return false;
+        };
+        let is_slug = |part: &str| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+        };
+        let parts: Vec<_> = path.split('/').collect();
+        match (host, parts.as_slice()) {
+            ("www.youtube-nocookie.com", ["embed", id]) => is_slug(id),
+            ("calendly.com", [user]) => is_slug(user),
+            ("calendly.com", [user, event]) => is_slug(user) && is_slug(event),
+            (_, ["embed"]) => host
+                .strip_suffix(".substack.com")
+                .is_some_and(|name| name.chars().all(|c| c != '_') && is_slug(name)),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn embed_allowlist_accepts_only_the_three_providers() {
+        for url in [
+            "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
+            "https://example.substack.com/embed",
+            "https://calendly.com/example",
+            "https://calendly.com/example/30min",
+        ] {
+            assert!(is_allowed_embed(url), "{url}");
+        }
+        for url in [
+            "http://calendly.com/x",
+            "https://evil.example/embed/x",
+            "https://calendly.com.evil.example/x",
+            "https://evilsubstack.com/embed",
+            "https://user@calendly.com/x",
+            "https://calendly.com:8443/x",
+            "https://calendly.com/",
+        ] {
+            assert!(!is_allowed_embed(url), "{url}");
+        }
+    }
+
+    #[tokio::test]
+    async fn embeds_are_allowlisted_and_only_in_cards_groups() {
+        for group in groups().await {
+            for link in links(&group) {
+                let embed_url = link.get("embed_url").expect("every link has embed_url");
+                if !embed_url.is_null() {
+                    assert!(is_allowed_embed(embed_url.as_str().unwrap()), "{link}");
+                    assert_eq!(group["layout"], "cards", "{link}");
+                }
             }
         }
     }
