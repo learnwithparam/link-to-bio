@@ -58,7 +58,7 @@
 
   #board {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
     gap: var(--space-6) var(--space-3);
     margin-top: var(--space-6);
   }
@@ -68,6 +68,7 @@
   .card {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     justify-items: start;
     padding: var(--space-3);
@@ -89,6 +90,13 @@
   .card a { position: relative; z-index: 1; color: inherit; font-weight: 700; }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
+  .feature { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+
+  .steps { display: flex; gap: 2px; width: 100%; }
+  .step { flex: 1; height: var(--space-2); border: 1px solid var(--color-slate); border-radius: var(--radius-pill); background: var(--color-stone); }
+  .step.done { border-color: var(--color-forest); background: var(--color-forest); }
+  .step.now { border-color: var(--color-ink); background: var(--color-lime); }
+
   .badge, .chip { border-radius: var(--radius-pill); font: var(--text-label); white-space: nowrap; }
   .badge { padding: var(--space-1) var(--space-2); letter-spacing: 0.06em; }
   .badge.low { background: var(--color-forest); color: var(--color-white); }
@@ -96,8 +104,9 @@
   .badge.high { background: var(--color-burgundy); color: var(--color-white); }
   .needs-human .badge.high { background: var(--color-white); color: var(--color-ink); }
 
-  .round { display: flex; align-items: center; gap: 2px; font: var(--text-label); white-space: nowrap; }
-  .chip { padding: var(--space-1); border: 1px solid transparent; }
+  .round b { width: 100%; }
+  .round { display: flex; flex-wrap: wrap; gap: 2px; font: var(--text-label); white-space: nowrap; }
+  .chip { padding: var(--space-1) 2px; border: 1px solid transparent; }
   .chip.PENDING { background: var(--color-stone); color: var(--color-slate); }
   .chip.PASS { background: var(--color-forest); color: var(--color-white); }
   .chip.CHANGES { background: var(--color-burgundy); color: var(--color-white); }
@@ -128,6 +137,9 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin-top: var(--space-4); }
+  dt { font-weight: 700; }
+  dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   #close { padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--color-forest); color: var(--color-white); font: var(--text-heading); cursor: pointer; }
   dialog :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 
@@ -147,11 +159,23 @@
     <h2 id="panel-title"></h2>
     <button id="close" type="button">Close</button>
   </header>
+  <dl id="details"></dl>
   <div id="files"></div>
 </dialog>
 
 <script type="module">
-  const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+  /* Every stage on the board, in column order, with the name people see. */
+  const STAGES = {
+    "queued": "Queued",
+    "spec": "Spec",
+    "build": "Build",
+    "review": "Review",
+    "approver": "Decision",
+    "merged": "Merged",
+    "pr-open": "PR open",
+    "needs-human": "Needs you"
+  };
+  const STEPS = ["queued", "spec", "build", "review", "approver"];
   const REVIEWERS = [["security", "S", "Security"], ["ux", "U", "UX"], ["ui", "I", "UI"], ["code", "C", "Code"]];
   const MARKS = { PENDING: "…", PASS: "✓", CHANGES: "✗" };
   const BADGES = { low: "low", medium: "med", high: "high" };
@@ -159,7 +183,7 @@
   const TIMEOUT_MS = 5000;
 
   const byId = (id) => document.getElementById(id);
-  const [board, status, panel, files] = ["board", "status", "panel", "files"].map(byId);
+  const [board, status, panel, details, files] = ["board", "status", "panel", "details", "files"].map(byId);
 
   /* All text goes in through textContent, so a job file can never run as HTML. */
   function el(tag, className = "", text = "") {
@@ -194,7 +218,8 @@
   }
 
   async function roundRow(job, round) {
-    const row = el("div", "round", `R${round}`);
+    const row = el("div", "round");
+    row.append(el("b", "", `Round ${round}`));
     for (const [key, letter, name] of REVIEWERS) {
       const value = await verdict(job, round, key);
       const chip = el("span", `chip ${value}`);
@@ -216,6 +241,27 @@
     return [link];
   }
 
+  function progress(job) {
+    if (job.stage === "needs-human") return [el("p", "", job.reason ? `Stopped: ${job.reason}` : "Stopped")];
+    const at = STEPS.indexOf(job.stage);
+    const done = at < 0 ? STEPS.length : at;
+    const bar = el("div", "steps");
+    bar.ariaHidden = "true";
+    bar.append(...STEPS.map((_, index) => el("span", `step ${index < done ? "done" : index === done ? "now" : ""}`)));
+    const names = STEPS.slice(0, done).map((step) => STAGES[step]).join(", ");
+    const words = at < 0 ? "All five steps done" : `Now: ${STAGES[job.stage]}.${names && ` Done: ${names}.`}`;
+    return [bar, el("p", "", words)];
+  }
+
+  /* When the job entered its stage, in local time. Null if the board does not say. */
+  function since(job) {
+    const date = new Date(job.stage_at ?? NaN);
+    if (Number.isNaN(date.getTime())) return null;
+    const node = el("time", "", date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }));
+    node.dateTime = date.toISOString();
+    return node;
+  }
+
   async function card(job) {
     const item = el("li", `card ${job.stage}`);
     const open = el("button", "", job.id);
@@ -224,6 +270,7 @@
     open.ariaHasPopup = "dialog";
     open.addEventListener("click", () => openPanel(job));
     item.append(open);
+    if (job.feature) item.append(el("p", "feature", job.feature));
 
     const badge = BADGES[job.risk];
     if (badge) {
@@ -231,8 +278,14 @@
       node.append(el("span", "sr-only", " risk"));
       item.append(node);
     }
+    item.append(...progress(job));
+    const time = since(job);
+    if (time) {
+      const line = el("p", "", "Since ");
+      line.append(time);
+      item.append(line);
+    }
     for (let round = 1; round <= job.round; round++) item.append(await roundRow(job, round));
-    if (job.stage === "needs-human" && job.reason) item.append(el("p", "", job.reason));
     item.append(...prLink(job));
     return item;
   }
@@ -241,7 +294,7 @@
     const section = el("section");
     const list = el("ul");
     for (const job of jobs.filter((entry) => entry.stage === stage)) list.append(await card(job));
-    section.append(el("h2", "", `${stage} (${list.children.length})`));
+    section.append(el("h2", "", `${STAGES[stage]} (${list.children.length})`));
     if (list.children.length) section.append(list);
     return section;
   }
@@ -251,10 +304,12 @@
   }
 
   async function render(jobs) {
-    const columns = jobs.length ? await Promise.all(STAGES.map((stage) => column(stage, jobs))) : [];
+    const columns = jobs.length ? await Promise.all(Object.keys(STAGES).map((stage) => column(stage, jobs))) : [];
     const focused = document.activeElement?.dataset.job;
     board.replaceChildren(...columns);
     if (focused) focusCard(focused);
+    const open = panel.open && jobs.find((job) => job.id === openJob);
+    if (open) showDetails(open);
   }
 
   function setStatus(text) {
@@ -278,10 +333,29 @@
     setTimeout(poll, POLL_MS);
   }
 
+  function showDetails(job) {
+    const rows = [
+      ["Feature", job.feature],
+      ["Stage", STAGES[job.stage]],
+      ["Risk", job.risk ?? "Not set yet"],
+      ["Round", job.round || "Not reviewed yet"],
+      ["Branch", job.branch],
+      ["Since", since(job)],
+    ];
+    details.replaceChildren(
+      ...rows.filter(([, value]) => value).flatMap(([name, value]) => {
+        const cell = el("dd");
+        cell.append(value);
+        return [el("dt", "", name), cell];
+      }),
+    );
+  }
+
   let openJob;
   async function openPanel(job) {
     openJob = job.id;
     byId("panel-title").textContent = job.id;
+    showDetails(job);
     files.replaceChildren(el("p", "", "Loading…"));
     panel.showModal();
 

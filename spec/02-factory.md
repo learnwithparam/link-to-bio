@@ -8,7 +8,7 @@ Status: approved on 2026-12-12. Claude Code behavior checked against its docs on
 
 In: the `/factory` skill, seven agents, a job board, a dashboard, a backlog, and a test that keeps them consistent.
 
-Out: running two jobs at once, hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
+Out: two sessions running the factory at once, hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
 
 A viewer should understand the whole factory in a few minutes. If a file needs more explaining than this spec gives it, make the file simpler.
 
@@ -91,7 +91,7 @@ factory/
 
 - `.gitignore` gains `factory/board.json`, `factory/jobs/` and `.claude/worktrees/`.
 - Ignored files do not exist inside a worktree. The orchestrator gives every agent the **absolute** path of the job folder in the root checkout, and the absolute path of the worktree.
-- A job id is `NNN-slug`, such as `003-rate-limiting`. `NNN` is one more than the highest number in `board.json`, `factory/jobs/` and any local or remote `factory/*` branch. The slug matches `[a-z0-9-]+` and is at most 40 characters.
+- A job id is `NNN-slug`, such as `003-rate-limiting`. `NNN` is one more than the highest number in `board.json`, `backlog.md`, `factory/jobs/` and any local or remote `factory/*` branch. The slug matches `[a-z0-9-]+` and is at most 40 characters. A backlog line that starts with a valid, unused id keeps it.
 
 ### `factory/board.json`
 
@@ -100,10 +100,12 @@ factory/
   "jobs": [
     {
       "id": "003-rate-limiting",
+      "feature": "Limit sign-in attempts per address",
       "branch": "factory/003-rate-limiting",
       "builder": "a1b2c3d4",
       "risk": "low",
       "stage": "merged",
+      "stage_at": "2026-12-13T09:30:00Z",
       "round": 1,
       "pr_url": null,
       "reason": null,
@@ -115,19 +117,21 @@ factory/
 
 | Field | Values |
 | --- | --- |
+| `feature` | the request text, so a queued job can start later |
 | `builder` | agent ID to resume, or `null` before the builder starts |
 | `risk` | `low`, `medium`, `high`, or `null` until the spec exists |
-| `stage` | `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human` |
+| `stage` | `queued`, `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human` |
+| `stage_at` | UTC time the job entered its stage |
 | `round` | `0` before the first review, then the current round |
 | `pr_url` | the PR link, or `null` |
 | `reason` | one line when the stage is `needs-human`, else `null` |
 | `reviews` | per reviewer: `PENDING`, `PASS` or `CHANGES`. Reset to `PENDING` each round. |
 
-Only the orchestrator writes this file. It writes a temporary file and renames it, so the dashboard never reads half a file. If the file is missing, it starts as `{ "jobs": [] }`.
+Only the orchestrator writes this file. It writes a temporary file and renames it, so the dashboard never reads half a file. It reads the file again before each write, so two jobs that finish together both keep their updates. Jobs without `feature` and `stage_at` stay valid. If the file is missing, it starts as `{ "jobs": [] }`.
 
 ### `factory/backlog.md`
 
-A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next` takes the first unchecked line. It is checked off with the job id when the job **starts**, so a stuck job is not picked up twice: `- [x] Add a favicon (004-favicon)`.
+A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next` takes the first unchecked line. `/factory all` takes every unchecked line. A line is checked off with its job id when the job is **queued**, so it is not picked up twice: `- [x] Add a favicon (004-favicon)`.
 
 ## Agents
 
@@ -252,7 +256,7 @@ API=$(wt step eval "{{ ('ux-api-' ~ branch) | hash_port }}")
 ---
 name: factory
 description: Run a feature through the software factory, from spec to merge.
-argument-hint: <feature> | next | approve <job-id> | rework <job-id> <note>
+argument-hint: <feature> | next | all | approve <job-id> | rework <job-id> <note>
 disable-model-invocation: true
 ---
 ```
@@ -263,22 +267,33 @@ disable-model-invocation: true
 
 | Command | Does |
 | --- | --- |
-| `/factory <feature>` | Runs a new job through the loop |
-| `/factory next` | Runs the first unchecked item in `backlog.md`, or says the backlog is empty |
+| `/factory <feature>` | Adds one job to the queue |
+| `/factory next` | Adds the first unchecked item in `backlog.md` to the queue, or says the backlog is empty |
+| `/factory all` | Adds every unchecked item in `backlog.md` to the queue, in file order |
 | `/factory approve <job-id>` | Merges a `needs-human` or `pr-open` job into `main` and pushes |
 | `/factory rework <job-id> <note>` | Sends a `needs-human` or `pr-open` job back to the builder |
 
 An unknown job id, or a job in the wrong stage, changes nothing and prints the reason.
 
+### The queue
+
+The board is the queue. The first three commands add jobs to it at stage `queued`, then run it until nothing is queued or running.
+
+- Jobs start oldest first, up to the limit in `SKILL.md`. A job counts as running from `spec` until it reaches `merged`, `pr-open` or `needs-human`.
+- Each job moves on as soon as its own agents finish. One job's failure sets only that job to `needs-human`.
+- Merges run one at a time. After a rejected push to `main`, nothing else merges in that run.
+- Queued jobs survive the end of a session. A job that was already past `queued` does not resume, and takes no place in the next run.
+
+**Preflight** runs once per command, before anything is added. The root checkout is on `main`. Run `git fetch origin`. If local `main` has commits that `origin/main` lacks, list them and start nothing, because the merge would publish them. Uncommitted changes are fine. If `wt` is missing, print the install command and start nothing.
+
 ### Running a job
 
-1. **Preflight.** The root checkout is on `main`. Run `git fetch origin`. If local `main` has commits that `origin/main` lacks, stop and list them, because the merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print the install command.
-2. **Spec.** Add the job to the board at stage `spec` and spawn `spec-writer`. Copy `RISK` to the board.
-3. **Build.** Create the worktree with the command below. Spawn the builder as `builder-<job-id>` and save its agent ID on the board.
-4. **Review.** Create `round-N/`, set all four reviews to `PENDING`, and spawn the four reviewers in one message. Update each chip when its file lands.
-5. **Wait for all.** The round ends only when all four review files exist. Never resume the builder mid-round. If a reviewer finishes without a valid file, run it once more, then escalate.
-6. **Loop.** If any verdict is `CHANGES` and this was round 1, resume the same builder with `SendMessage`, pointing it at `round-1/`, then review again as round 2. There are at most two review rounds.
-7. **Decide.** Spawn `approver` and act on the first line of `decision.md`.
+1. **Spec.** Set stage `spec` and spawn `spec-writer`. Copy `RISK` to the board.
+2. **Build.** Create the worktree with the command below. Spawn the builder as `builder-<job-id>` and save its agent ID on the board.
+3. **Review.** Create `round-N/`, set all four reviews to `PENDING`, and spawn the four reviewers in one message. Update each chip when its file lands.
+4. **Wait for all.** The round ends only when all four review files exist. Never resume the builder mid-round. If a reviewer finishes without a valid file, run it once more, then escalate.
+5. **Loop.** If any verdict is `CHANGES` and this was round 1, resume the same builder with `SendMessage`, pointing it at `round-1/`, then review again as round 2. There are at most two review rounds.
+6. **Decide.** Spawn `approver` and act on the first line of `decision.md`.
 
 The worktree command, run from the root checkout:
 
@@ -302,11 +317,11 @@ wt switch --create factory/<job-id> --base origin/main --path .claude/worktrees/
 
 **Escalate**: set the stage to `needs-human` with the reason. Keep the worktree and push nothing.
 
-If a step fails, such as a conflict, a red gate or a rejected push, abort any merge in progress, set `needs-human` with the reason, and stop. Never force-push, never `git reset --hard`, never pass `-D` or `--force` to `wt remove`, and never skip the gate. This applies to `/factory approve` too: approval accepts the risk, not a failing gate.
+If a step fails, such as a conflict, a red gate or a rejected push, abort any merge in progress, and set only that job to `needs-human` with the reason. Never force-push, never `git reset --hard`, never pass `-D` or `--force` to `wt remove`, and never skip the gate. This applies to `/factory approve` too: approval accepts the risk, not a failing gate.
 
 ### Rework
 
-Write the note to `round-N/rework.md`, where `N` is the next round. Resume the builder pointed at that file, then run the loop from step 4 with a fresh limit of two rounds. A `pr-open` job pushes its new commits to the same PR.
+Write the note to `round-N/rework.md`, where `N` is the next round. Resume the builder pointed at that file, then run the loop from step 3 with a fresh limit of two rounds. A `pr-open` job pushes its new commits to the same PR.
 
 ## Dashboard
 
@@ -321,19 +336,25 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```text
   Software factory
 
-  spec   build   review         approver   merged   pr-open   needs-human
-                 +------------+                                +------------+
-                 | 004-favicon|                                | 005-login  |
-                 | low        |                                | high       |
-                 | R1 S U I C |                                | Adds auth. |
-                 +------------+                                +------------+
+  Queued   Spec   Build   Review           Decision   Merged   PR open   Needs you
+                          +--------------+                               +--------------+
+                          | 004-favicon  |                               | 005-login    |
+                          | Add a favicon|                               | Add sign-in  |
+                          | low          |                               | high         |
+                          | [=][=][=][>] |                               | Stopped      |
+                          | Now: Review. |                               | Adds auth.   |
+                          | Since 09:30  |                               | Since 09:45  |
+                          | Round 1      |                               | Round 1      |
+                          | S U I C      |                               | S U I C      |
+                          +--------------+                               +--------------+
 ```
 
 - It polls `board.json` every 2 seconds without caching, and moves each card to the column for its stage.
-- A card shows the job id, a `low`, `med` or `high` badge, and its PR link if there is one.
+- A card shows the job id, the start of its feature text, a `low`, `med` or `high` badge, its progress, when it entered the stage, and its PR link if there is one.
+- Progress covers Queued, Spec, Build, Review and Decision, and names the steps that are done and the current one. `merged` and `pr-open` show all five done. `needs-human` shows "Stopped", because the board does not record where it stopped.
 - Each round has a row of four chips: Security, UX, UI and Code. The current round comes from the board. Earlier rounds come from the first line of each review file.
 - `needs-human` cards stand out and show the exact reason.
-- Clicking a card, or pressing Enter on it, opens a panel with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML.
+- Clicking a card, or pressing Enter on it, opens a panel with the full feature text, stage, risk, round, branch and stage start time, then the job's markdown files. Everything shows as plain text, inserted with `textContent`, so a job file can never run as HTML.
 - A missing or empty board shows "No jobs yet. Run /factory to start one." If a poll fails, the last board stays up with "Disconnected".
 
 Design values come from `design.md`, copied into the file's `:root` because it has to be self-contained. Fonts use the system fallback.
@@ -344,6 +365,7 @@ Design values come from `design.md`, copied into the file's `:root` because it h
 | Card | white | ink |
 | `needs-human` card | burgundy | white |
 | Badge `low`, `med`, `high` | forest, lilac, burgundy | white, ink, white |
+| Progress step done, current, to come | forest, lime, stone | none, the words are below |
 | Chip pending, `PASS`, `CHANGES` | stone, forest, burgundy | slate, white, white |
 
 Badges and chips always carry text, so color is never the only signal. On a `needs-human` card the `high` badge is white with ink text, so it stays visible.
@@ -370,7 +392,7 @@ The request left these open or in conflict. Change them here before building.
 
 ### Dashboard (by hand, with a sample board)
 
-- [x] D1. One job in each of the seven stages appears in the right column with the right badge.
+- [x] D1. One job in each of the eight stages appears in the right column with the right badge.
 - [x] D2. Editing `board.json` moves a card and fills a chip within 3 seconds, with no reload.
 - [x] D3. A two-round job shows two rows of chips, and round 1 keeps its `CHANGES`.
 - [x] D4. A job file containing `<script>` and `<img onerror>` shows as text and runs nothing.
@@ -389,6 +411,7 @@ The request left these open or in conflict. Change them here before building.
 - [ ] L8. `/factory next` runs the first unchecked item and checks it off with the job id.
 - [ ] L9. With `make dev` and the dashboard running, the ux and ui reviewers both open the app and no port clashes.
 - [ ] L10. A server left running in a worktree is gone after its job merges.
+- [ ] L11. `/factory all` with at least two open items runs them at the same time, and each ends in its own final stage.
 
 L1 and L2 push to the public repo. Run them with real features from the backlog, not throwaway ones.
 
