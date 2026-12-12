@@ -2,7 +2,7 @@
 
 One skill, `/factory`, that takes a feature request through spec, build, four reviews and a risk decision, then merges it, opens a PR or asks a human.
 
-Status: draft on 2026-12-12, waiting for approval. Claude Code behavior checked against its docs, and repo facts against the live repo, on 2026-12-12.
+Status: approved on 2026-12-12. Claude Code behavior checked against its docs on 2026-12-12. Larger changes are in [spec 03](03-factory.md).
 
 ## Scope
 
@@ -12,21 +12,7 @@ Out: running two jobs at once, hosted CI, notifications, resuming a half-finishe
 
 A viewer should understand the whole factory in a few minutes. If a file needs more explaining than this spec gives it, make the file simpler.
 
-## Repo facts
-
-The agents rely on these.
-
-| Fact | Value |
-| --- | --- |
-| Languages | `web/`: Astro and TypeScript on Bun. `api/`: Rust (axum, tokio). |
-| Gate | `make check`, run from the root of the checkout |
-| Run the app | `make dev`: page on 8082, API on 8083 |
-| Conventions | `AGENTS.md`, `coding_standard.md`, and `design.md` for UI |
-| Worktrees | [Worktrunk](https://github.com/max-sixty/worktrunk) (`wt`), installed with `brew install worktrunk`. Commands here were run on 0.81.0. |
-| Remote | `origin`, https://github.com/learnwithparam/link-to-bio, **public** |
-| Main branch | `main`, with no branch protection and no CI |
-
-With no CI and no protection, the local `make check` is the only gate before a low-risk change goes public.
+Agents learn the repo's commands and conventions from `AGENTS.md`. The gate is whatever `make check` runs there. With no CI, it is the only automated check before a low-risk change goes public.
 
 ## The loop
 
@@ -243,7 +229,7 @@ Reads the spec, build notes, every review and the diff, and runs `make check` in
 
 ## Ports
 
-Nothing in a worktree uses a fixed port. Worktrunk's `hash_port` turns a string into a port from 10000 to 19999, and the same string always gives the same port. Adding a role to the branch name gives each reviewer its own pair, clear of `make dev` (8082, 8083) and the dashboard (8084).
+Nothing in a worktree uses a fixed port. [Worktrunk](https://github.com/max-sixty/worktrunk) (`wt`, installed with `brew install worktrunk`, tested on 0.81.0) creates the worktrees and picks the ports. Its `hash_port` turns a string into a port from 10000 to 19999, and the same string always gives the same port. Adding a role to the branch name gives each reviewer its own pair, clear of `make dev` (8082, 8083) and the dashboard (8084).
 
 From the worktree, for ux (ui uses `ui-page-` and `ui-api-`):
 
