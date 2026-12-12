@@ -1,0 +1,282 @@
+---
+import type { ShareTarget } from "../lib/share";
+
+interface Props {
+  name: string;
+}
+
+const { name } = Astro.props;
+const targets: { id: ShareTarget; label: string }[] = [
+  { id: "x", label: "X" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "email", label: "Email" },
+];
+---
+
+{/* The script fills in the URL, links and QR code: only the browser knows the public address. */}
+<div class="bar">
+  <button type="button" class="pill" id="share-open" aria-haspopup="dialog" hidden>Share</button>
+</div>
+
+<dialog id="share-dialog" aria-labelledby="share-title" data-name={name}>
+  <div class="panel">
+    <header>
+      <h2 id="share-title">Share this page</h2>
+      <button type="button" class="pill" id="share-close">Close</button>
+    </header>
+    <p id="share-url"></p>
+    <div>
+      <button type="button" class="pill copy" id="share-copy">Copy link</button>
+      <p id="share-error" class="error" role="status"></p>
+    </div>
+    <ul role="list">
+      {
+        targets.map(({ id, label }) => (
+          <li>
+            <a
+              class="pill"
+              data-share={id}
+              {...(id !== "email" && {
+                target: "_blank",
+                rel: "noopener noreferrer",
+              })}
+            >
+              {label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <svg id="share-qr" role="img" aria-label="QR code for this page">
+      <path></path>
+    </svg>
+  </div>
+  <p id="share-toast" class="toast" role="status"></p>
+</dialog>
+
+<script>
+  import {
+    profileUrl,
+    qrCode,
+    shareLinks,
+    type ShareTarget,
+  } from "../lib/share";
+
+  const TOAST_MS = 2000;
+
+  const open = document.querySelector<HTMLButtonElement>("#share-open")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#share-dialog")!;
+  const close = dialog.querySelector("#share-close")!;
+  const copy = dialog.querySelector("#share-copy")!;
+  const urlText = dialog.querySelector("#share-url")!;
+  const error = dialog.querySelector("#share-error")!;
+  const toast = dialog.querySelector("#share-toast")!;
+  const qr = dialog.querySelector("#share-qr")!;
+
+  const url = profileUrl(location.href);
+  const links = shareLinks(url, dialog.dataset.name ?? "");
+  const code = qrCode(url);
+
+  urlText.textContent = url;
+  for (const link of dialog.querySelectorAll<HTMLAnchorElement>("a[data-share]")) {
+    link.href = links[link.dataset.share as ShareTarget];
+  }
+  qr.setAttribute("viewBox", `0 0 ${code.size} ${code.size}`);
+  qr.firstElementChild!.setAttribute("d", code.path);
+
+  let toastTimer: number | undefined;
+  function clearMessages() {
+    window.clearTimeout(toastTimer);
+    toast.textContent = "";
+    error.textContent = "";
+  }
+
+  open.addEventListener("click", () => {
+    clearMessages();
+    dialog.showModal();
+  });
+  close.addEventListener("click", () => dialog.close());
+  // Safari does not focus a button on click, so it has nothing to restore focus to.
+  dialog.addEventListener("close", () => open.focus());
+
+  // Only a press that also starts on the backdrop closes the dialog, so
+  // dragging out of it while selecting the URL does not.
+  let pressedBackdrop = false;
+  dialog.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.target === dialog;
+  });
+  dialog.addEventListener("click", (event) => {
+    if (pressedBackdrop && event.target === dialog) dialog.close();
+  });
+
+  copy.addEventListener("click", async () => {
+    clearMessages();
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      clearMessages();
+      error.textContent = "Could not copy. Select the link instead.";
+      // Selected for keyboard users, who cannot drag across it.
+      getSelection()?.selectAllChildren(urlText);
+      return;
+    }
+    clearMessages();
+    toast.textContent = "Copied!";
+    toastTimer = window.setTimeout(clearMessages, TOAST_MS);
+  });
+
+  open.hidden = false;
+</script>
+
+<style>
+  /* Sits in the page's top padding. The height is reserved until the script shows the pill. */
+  .bar {
+    display: flex;
+    justify-content: flex-end;
+    min-height: var(--touch-target);
+    margin-top: calc(-1 * var(--space-10));
+    margin-bottom: var(--space-4);
+  }
+
+  .pill {
+    min-height: var(--touch-target);
+    padding: var(--space-2) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+    font: var(--text-body-lg);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out-smooth);
+  }
+
+  .pill:hover {
+    background: var(--accent-secondary);
+  }
+
+  .pill:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+  }
+
+  dialog {
+    width: min(var(--share-width), 100% - 2 * var(--space-4));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-soft);
+    color: var(--text-on-light);
+    overflow: hidden;
+  }
+
+  dialog::backdrop {
+    background: var(--share-backdrop);
+  }
+
+  .panel {
+    display: grid;
+    gap: var(--space-4);
+    max-height: calc(100dvh - 2 * var(--space-4));
+    padding: var(--space-5);
+    overflow-y: auto;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  h2 {
+    font: var(--text-heading-md);
+    letter-spacing: var(--text-heading-md-tracking);
+  }
+
+  /* White pills would vanish on the white panel. */
+  dialog .pill {
+    background: var(--bg-secondary);
+  }
+
+  dialog .copy,
+  dialog .pill:hover {
+    background: var(--accent-secondary);
+  }
+
+  .copy {
+    width: 100%;
+  }
+
+  dialog .copy:hover {
+    background: var(--bg-secondary);
+  }
+
+  dialog .pill:focus-visible {
+    outline-color: var(--color-ink);
+  }
+
+  /* Both live regions stay rendered while empty, so their changes are announced. */
+  .error:not(:empty) {
+    margin-top: var(--space-4);
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+    list-style: none;
+  }
+
+  a.pill {
+    display: grid;
+    place-items: center;
+  }
+
+  svg {
+    width: min(var(--share-qr-size), 100%);
+    margin-inline: auto;
+    aspect-ratio: 1;
+    background: var(--bg-elevated);
+    fill: var(--color-ink);
+    shape-rendering: crispEdges;
+  }
+
+  .toast {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--space-6);
+    width: fit-content;
+    margin-inline: auto;
+    border-radius: var(--radius-pill);
+    background: var(--accent-secondary);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .toast:not(:empty) {
+    padding: var(--space-3) var(--space-5);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pill {
+      transition:
+        background-color var(--duration-fast) var(--ease-out-smooth),
+        box-shadow var(--duration-base) var(--ease-out-smooth),
+        transform var(--duration-base) var(--ease-out-smooth);
+    }
+
+    .pill:hover {
+      box-shadow: var(--shadow-crisp);
+      transform: var(--hover-lift);
+    }
+
+    .pill:active {
+      transform: var(--press-scale);
+    }
+  }
+</style>

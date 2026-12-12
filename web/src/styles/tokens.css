@@ -76,6 +76,11 @@
   /* Links page sizes, from spec/01-links.md */
   --page-width: 640px;
   --touch-target: 44px;
+
+  /* Share modal */
+  --share-width: 400px;
+  --share-qr-size: 200px;
+  --share-backdrop: rgba(30, 35, 48, 0.6);
 }
 
 @media (min-width: 768px) {
