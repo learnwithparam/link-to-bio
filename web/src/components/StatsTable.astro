@@ -1,0 +1,92 @@
+---
+import { formatCount } from "../lib/count";
+
+interface Props {
+  title: string;
+  columns: string[];
+  rows: { label: string[]; counts: number[] }[];
+  empty?: string;
+}
+
+const { title, columns, rows, empty } = Astro.props;
+const headingId = `stats-${title.toLowerCase()}`;
+const labels = rows[0]?.label.length ?? 0;
+---
+
+<section aria-labelledby={headingId}>
+  <h2 id={headingId}>{title}</h2>
+  {
+    rows.length === 0 ? (
+      <p>{empty}</p>
+    ) : (
+      <table aria-labelledby={headingId}>
+        <thead>
+          <tr>
+            {columns.map((column, index) => (
+              <th scope="col" class:list={{ number: index >= labels }}>
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr>
+              {row.label.map((text, index) =>
+                index === 0 ? <th scope="row">{text}</th> : <td>{text}</td>,
+              )}
+              {row.counts.map((count) => (
+                <td class="number">{formatCount(count)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )
+  }
+</section>
+
+<style>
+  section {
+    margin-top: var(--space-4);
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+  }
+
+  h2 {
+    margin-bottom: var(--space-3);
+    font: var(--text-heading-md);
+    letter-spacing: var(--text-heading-md-tracking);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding-block: var(--space-2);
+    font: var(--text-body-lg);
+    text-align: start;
+    vertical-align: baseline;
+  }
+
+  :is(th, td) + :is(th, td) {
+    padding-inline-start: var(--space-3);
+  }
+
+  thead th {
+    color: var(--text-muted);
+    overflow-wrap: normal;
+    vertical-align: bottom;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: normal;
+    text-align: end;
+  }
+</style>

@@ -8,7 +8,9 @@ Status: approved on 2026-12-12. Prices and URLs checked against the live pages o
 
 In: the public page, the links below, and the API route that serves them.
 
-Out: sign-in, editing links, a database, click analytics, dates and seat counts, other users' profiles.
+Added later: click analytics and its database, in job `002-click-analytics`.
+
+Out: sign-in, editing links, dates and seat counts, other users' profiles.
 
 ## Content
 
@@ -94,7 +96,7 @@ GitHub was requested twice, as a link and as a social. It appears once, here.
 
 ### Web
 
-- `/[username]` renders on request from the API, with no client JavaScript except the share script.
+- `/[username]` renders on request from the API, with no client JavaScript except the share script and the script that reports link clicks.
 - The avatar's `alt` is `Photo of Param Harrison`. A `null` `avatar_url` shows `/avatars/default.svg` with an empty `alt`.
 - `price_usd` renders as `$350` and `$1,350`. A `null` price or description renders no element.
 - Links open in the same tab with `rel="noopener noreferrer nofollow ugc"`.

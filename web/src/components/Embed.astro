@@ -2,12 +2,13 @@
 import { embedProvider } from "../lib/embed";
 
 interface Props {
+  id: string;
   title: string;
   url: string;
   embedUrl: string;
 }
 
-const { title, url, embedUrl } = Astro.props;
+const { id, title, url, embedUrl } = Astro.props;
 ---
 
 {/* allow-same-origin gives the widget its own origin, which is never this one. */}
@@ -19,7 +20,7 @@ const { title, url, embedUrl } = Astro.props;
   referrerpolicy="strict-origin-when-cross-origin"
   sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
 ></iframe>
-<a href={url} rel="noopener noreferrer nofollow ugc">{title}</a>
+<a href={url} rel="noopener noreferrer nofollow ugc" data-link-id={id}>{title}</a>
 
 <style>
   iframe {

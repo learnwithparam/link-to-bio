@@ -1,0 +1,89 @@
+{
+  "days": 30,
+  "clicks": 12,
+  "visitors": 7,
+  "links": [
+    {
+      "id": "maven",
+      "title": "Maven",
+      "clicks": 5,
+      "visitors": 4
+    },
+    {
+      "id": "ai-agent-governance",
+      "title": "AI Agent Governance in Production",
+      "clicks": 4,
+      "visitors": 3
+    },
+    {
+      "id": "agentic-ai-buildcamp",
+      "title": "Agentic AI Buildcamp for Engineers & PMs",
+      "clicks": 1,
+      "visitors": 1
+    },
+    {
+      "id": "x",
+      "title": "X",
+      "clicks": 1,
+      "visitors": 1
+    },
+    {
+      "id": "github",
+      "title": "GitHub",
+      "clicks": 1,
+      "visitors": 1
+    },
+    {
+      "id": "ai-sdlc-software-factory",
+      "title": "Build an AI SDLC Software Factory with Claude Code",
+      "clicks": 0,
+      "visitors": 0
+    },
+    {
+      "id": "agentic-ai-system-design",
+      "title": "Agentic AI System Design for Engineers & PMs",
+      "clicks": 0,
+      "visitors": 0
+    },
+    {
+      "id": "linkedin",
+      "title": "LinkedIn",
+      "clicks": 0,
+      "visitors": 0
+    },
+    {
+      "id": "website",
+      "title": "Website",
+      "clicks": 0,
+      "visitors": 0
+    }
+  ],
+  "referrers": [
+    {
+      "host": "www.linkedin.com",
+      "clicks": 8
+    },
+    {
+      "host": null,
+      "clicks": 3
+    },
+    {
+      "host": "news.example",
+      "clicks": 1
+    }
+  ],
+  "campaigns": [
+    {
+      "source": "newsletter",
+      "medium": "email",
+      "campaign": "launch",
+      "clicks": 3
+    },
+    {
+      "source": "x",
+      "medium": null,
+      "campaign": null,
+      "clicks": 2
+    }
+  ]
+}

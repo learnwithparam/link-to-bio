@@ -1,16 +1,60 @@
+use std::{net::SocketAddr, sync::Arc};
+
 use axum::{
     Json, Router,
-    extract::Path,
-    http::StatusCode,
+    body::Bytes,
+    extract::{ConnectInfo, DefaultBodyLimit, Path, State, rejection::BytesRejection},
+    http::{
+        HeaderMap, HeaderValue, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, USER_AGENT, WWW_AUTHENTICATE},
+    },
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde::Serialize;
 
-use crate::profile::{self, Profile};
+use crate::{
+    auth::Owner,
+    clicks::{ClickRequest, UtmTooLong},
+    profile::{self, Profile},
+    store::{Click, Store, StoreError},
+    visitor::{Clock, Hasher, Limiter, client_ip, since_epoch},
+};
 
-pub fn router() -> Router {
-    Router::new().route("/api/profiles/{username}", get(get_profile))
+const MAX_CLICK_BYTES: usize = 4 * 1024;
+
+#[derive(Clone)]
+pub struct AppState(Arc<Shared>);
+
+struct Shared {
+    store: Store,
+    owner: Owner,
+    clock: Clock,
+    hasher: Hasher,
+    limiter: Limiter,
+}
+
+impl AppState {
+    pub fn new(store: Store, owner: Owner, clock: Clock) -> Self {
+        Self(Arc::new(Shared {
+            store,
+            owner,
+            clock,
+            hasher: Hasher::default(),
+            limiter: Limiter::default(),
+        }))
+    }
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/profiles/{username}", get(get_profile))
+        .route(
+            "/api/click",
+            post(post_click).layer(DefaultBodyLimit::max(MAX_CLICK_BYTES)),
+        )
+        .route("/api/analytics", get(get_analytics))
+        .with_state(state)
 }
 
 async fn get_profile(Path(username): Path<String>) -> Result<Json<&'static Profile>, ApiError> {
@@ -19,9 +63,91 @@ async fn get_profile(Path(username): Path<String>) -> Result<Json<&'static Profi
         .ok_or(ApiError::ProfileNotFound)
 }
 
+async fn post_click(
+    State(AppState(state)): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<StatusCode, ApiError> {
+    let request = parse_click(&headers, body)?;
+    let link = profile::links()
+        .find(|link| link.id == request.link_id)
+        .ok_or(ApiError::LinkNotFound)?;
+    let origin = request.origin()?;
+
+    let user_agent = headers.get(USER_AGENT).map_or(&[][..], |ua| ua.as_bytes());
+    let visitor = state
+        .hasher
+        .hash(&state.clock, client_ip(peer, &headers), user_agent)
+        .map_err(|error| ApiError::Internal(error.into()))?;
+    let at = since_epoch(&state.clock);
+    if !state.limiter.allow(visitor, at) {
+        return Err(ApiError::TooManyClicks);
+    }
+    let click = Click {
+        link_id: link.id,
+        at,
+        origin,
+        visitor,
+    };
+    state.store.insert(click).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Requires `application/json`, which another site's page cannot send without
+/// a CORS preflight that this API never approves.
+fn parse_click(
+    headers: &HeaderMap,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<ClickRequest, ApiError> {
+    let is_json = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok()?.split(';').next())
+        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"));
+    if !is_json {
+        return Err(ApiError::UnsupportedMediaType);
+    }
+    let body = body.map_err(|rejection| match rejection.status() {
+        StatusCode::PAYLOAD_TOO_LARGE => ApiError::PayloadTooLarge,
+        _ => ApiError::InvalidRequest,
+    })?;
+    let Json(request) = Json::from_bytes(&body).map_err(|_| ApiError::InvalidRequest)?;
+    Ok(request)
+}
+
+async fn get_analytics(
+    State(AppState(state)): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    if !state.owner.allows(&headers) {
+        return Err(ApiError::Unauthorized);
+    }
+    let analytics = state.store.analytics(since_epoch(&state.clock)).await?;
+    Ok(([(CACHE_CONTROL, "no-store")], Json(analytics)).into_response())
+}
+
 #[derive(Debug)]
 enum ApiError {
     ProfileNotFound,
+    LinkNotFound,
+    InvalidRequest,
+    UnsupportedMediaType,
+    PayloadTooLarge,
+    TooManyClicks,
+    Unauthorized,
+    Internal(StoreError),
+}
+
+impl From<UtmTooLong> for ApiError {
+    fn from(_: UtmTooLong) -> Self {
+        Self::InvalidRequest
+    }
+}
+
+impl From<StoreError> for ApiError {
+    fn from(error: StoreError) -> Self {
+        Self::Internal(error)
+    }
 }
 
 #[derive(Serialize)]
@@ -31,12 +157,34 @@ struct ErrorBody {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let (status, error) = match self {
+        let (status, error) = match &self {
             Self::ProfileNotFound => (StatusCode::NOT_FOUND, "profile_not_found"),
+            Self::LinkNotFound => (StatusCode::NOT_FOUND, "link_not_found"),
+            Self::InvalidRequest => (StatusCode::BAD_REQUEST, "invalid_request"),
+            Self::UnsupportedMediaType => {
+                (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type")
+            }
+            Self::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large"),
+            Self::TooManyClicks => (StatusCode::TOO_MANY_REQUESTS, "too_many_clicks"),
+            Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            Self::Internal(error) => {
+                eprintln!("internal error: {error}");
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
+            }
         };
-        (status, Json(ErrorBody { error })).into_response()
+        let mut response = (status, Json(ErrorBody { error })).into_response();
+        if matches!(self, Self::Unauthorized) {
+            response.headers_mut().insert(
+                WWW_AUTHENTICATE,
+                HeaderValue::from_static(r#"Basic realm="stats", charset="UTF-8""#),
+            );
+        }
+        response
     }
 }
+
+#[cfg(test)]
+mod click_tests;
 
 #[cfg(test)]
 mod tests {
@@ -49,11 +197,11 @@ mod tests {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    use super::*;
+    use super::{click_tests::Api, *};
 
     async fn get_json(path: &str) -> (StatusCode, Value) {
         let request = Request::get(path).body(Body::empty()).unwrap();
-        let response = router().oneshot(request).await.unwrap();
+        let response = Api::new().router().oneshot(request).await.unwrap();
         let status = response.status();
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, serde_json::from_slice(&body).unwrap())
@@ -181,5 +329,11 @@ mod tests {
         let (status, body) = get_json("/api/profiles/nobody").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body, json!({ "error": "profile_not_found" }));
+    }
+
+    #[tokio::test]
+    async fn stats_is_reserved_for_the_web_page() {
+        let (status, _) = get_json("/api/profiles/stats").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 }

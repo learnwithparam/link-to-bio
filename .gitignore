@@ -2,6 +2,7 @@ node_modules/
 dist/
 .astro/
 target/
+clicks.db*
 .env
 .env.*
 .DS_Store

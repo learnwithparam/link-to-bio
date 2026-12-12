@@ -1,0 +1,122 @@
+---
+import StatsTable from "../components/StatsTable.astro";
+import Page from "../layouts/Page.astro";
+import { getAnalytics } from "../lib/api";
+import { formatCount } from "../lib/count";
+
+const result = await getAnalytics(Astro.request.headers.get("authorization"));
+
+const { headers } = Astro.response;
+headers.set("Cache-Control", "no-store");
+if (result.state === "unauthorized") {
+  Astro.response.status = 401;
+  headers.set("WWW-Authenticate", 'Basic realm="stats", charset="UTF-8"');
+} else if (result.state === "unavailable") {
+  Astro.response.status = 503;
+  console.error("Analytics request failed:", result.cause);
+}
+
+const NONE = "None";
+const sourceAndMedium = (source: string | null, medium: string | null) =>
+  source === null && medium === null
+    ? NONE
+    : `${source ?? NONE} / ${medium ?? NONE}`;
+---
+
+{
+  result.state === "ok" && (
+    <Page title="Link stats" noindex>
+      <h1>Link stats</h1>
+      <p class="intro">Last {result.analytics.days} days</p>
+      {result.analytics.clicks === 0 ? (
+        <p class="intro">No clicks yet.</p>
+      ) : (
+        <>
+          <dl>
+            <div>
+              <dt>Clicks</dt>
+              <dd>{formatCount(result.analytics.clicks)}</dd>
+            </div>
+            <div>
+              <dt>Daily visitors</dt>
+              <dd>{formatCount(result.analytics.visitors)}</dd>
+            </div>
+          </dl>
+          <StatsTable
+            title="Links"
+            columns={["Link", "Clicks", "Daily visitors"]}
+            rows={result.analytics.links.map((link) => ({
+              label: [link.title],
+              counts: [link.clicks, link.visitors],
+            }))}
+          />
+          <StatsTable
+            title="Referrers"
+            columns={["Site", "Clicks"]}
+            rows={result.analytics.referrers.map(({ host, clicks }) => ({
+              label: [host ?? "Direct"],
+              counts: [clicks],
+            }))}
+          />
+          <StatsTable
+            title="Campaigns"
+            columns={["Source / medium", "Campaign", "Clicks"]}
+            rows={result.analytics.campaigns.map((row) => ({
+              label: [
+                sourceAndMedium(row.source, row.medium),
+                row.campaign ?? NONE,
+              ],
+              counts: [row.clicks],
+            }))}
+            empty="No clicks from campaigns yet."
+          />
+        </>
+      )}
+    </Page>
+  )
+}
+{
+  result.state === "unauthorized" && (
+    <Page title="Password required" noindex>
+      <h1>Password required</h1>
+      <p class="intro">Reload the page to enter it.</p>
+    </Page>
+  )
+}
+{
+  result.state === "unavailable" && (
+    <Page title="Page unavailable" noindex>
+      <h1>This page is unavailable. Try again shortly.</h1>
+    </Page>
+  )
+}
+
+<style>
+  .intro {
+    margin-top: var(--space-4);
+    text-align: center;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    margin-top: var(--space-10);
+  }
+
+  dl div {
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+  }
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    font: var(--text-display-lg);
+    letter-spacing: var(--text-display-lg-tracking);
+  }
+</style>
