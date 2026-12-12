@@ -1,5 +1,6 @@
 ---
 import LinkGroup from "../components/LinkGroup.astro";
+import Share from "../components/Share.astro";
 import Page from "../layouts/Page.astro";
 import { getProfile } from "../lib/api";
 
@@ -16,6 +17,7 @@ if (result.state === "not_found") {
 {
   result.state === "ok" && (
     <Page title={`${result.profile.name} | Links`} description={result.profile.bio}>
+      <Share name={result.profile.name} />
       <h1>{result.profile.name}</h1>
       <p class="bio">{result.profile.bio}</p>
       {result.profile.groups

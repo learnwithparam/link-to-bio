@@ -74,7 +74,7 @@ test("W4 renders the 9 links in order with href and rel", async () => {
   const { status, html } = await load(() => Response.json(fixture));
   expect(status).toBe(200);
 
-  const links = await select(html, "main a");
+  const links = await select(html, "main section a");
   const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
   expect(expected).toHaveLength(9);
   expect(links.map((link) => link.attrs.href)).toEqual(
@@ -98,19 +98,78 @@ test("renders prices and descriptions only where they exist", async () => {
   expect(await select(html, "main a p")).toHaveLength(4);
 });
 
-test("sets the title and meta description and ships no JavaScript", async () => {
+test("sets the title and meta description", async () => {
   const { html } = await load(() => Response.json(fixture));
   expect((await select(html, "title"))[0]?.text).toBe("Param Harrison | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
-  expect(await select(html, "script")).toEqual([]);
 });
+
+test("C1 renders one Share button before the name, hidden until the script runs", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const elements = await select(html, "main h1, main button");
+  expect(elements[0]?.text).toBe("Share");
+  expect(elements[0]?.attrs).toMatchObject({ type: "button", hidden: "" });
+  expect(elements.at(-1)?.text).toBe("Param Harrison");
+  expect(elements.filter(({ text }) => text === "Share")).toHaveLength(1);
+});
+
+test("C2 renders one labelled dialog with its controls in order", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const dialogs = await select(html, "dialog");
+  expect(dialogs).toHaveLength(1);
+  expect(dialogs[0]?.attrs["aria-labelledby"]).toBe("share-title");
+  expect((await select(html, "dialog #share-title"))[0]?.text).toBe(
+    "Share this page",
+  );
+  const controls = await select(html, "dialog button, dialog a");
+  expect(controls.map(({ text }) => text.trim())).toEqual([
+    "Close",
+    "Copy link",
+    "X",
+    "LinkedIn",
+    "WhatsApp",
+    "Email",
+  ]);
+});
+
+test("C12 opens the networks in a new tab and email in place", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const links = await select(html, "dialog a");
+  const newTab = ["_blank", "noopener noreferrer"];
+  expect<unknown>(links.map(({ attrs }) => [attrs.target, attrs.rel])).toEqual([
+    newTab,
+    newTab,
+    newTab,
+    [undefined, undefined],
+  ]);
+});
+
+test("C7 ships only the share script", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const scripts = await select(html, "script");
+  expect(scripts).toHaveLength(1);
+  const { attrs, text } = scripts[0]!;
+  const source = attrs.src
+    ? await (await fetch(new URL(attrs.src, origin))).text()
+    : text;
+  expect(source).toContain("#share-dialog");
+});
+
+test.each([404, 500])(
+  "C1 C7 an API %d renders no share control and no script",
+  async (status) => {
+    const { html } = await load(() => Response.json({}, { status }));
+    expect(await select(html, "h1")).toHaveLength(1);
+    expect(await select(html, "button, dialog, script")).toEqual([]);
+  },
+);
 
 test("does not render a group with no links", async () => {
   const profile = structuredClone(fixture);
   profile.groups[1]!.links = [];
   const { html } = await load(() => Response.json(profile));
-  const headings = await select(html, "h2");
+  const headings = await select(html, "main section h2");
   expect(headings.map((heading) => heading.text)).toEqual([
     "Buildcamp",
     "Find me online",

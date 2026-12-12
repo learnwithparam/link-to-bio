@@ -91,7 +91,7 @@ GitHub was requested twice, as a link and as a social. It appears once, here.
 
 ### Web
 
-- `/[username]` renders on request from the API, with no client JavaScript.
+- `/[username]` renders on request from the API, with no client JavaScript except the share script.
 - `price_usd` renders as `$350` and `$1,350`. A `null` price or description renders no element.
 - Links open in the same tab with `rel="noopener noreferrer nofollow ugc"`.
 - An unknown username shows a "Profile not found" page with status 404.
