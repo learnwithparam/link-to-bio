@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#254F1A" />
+  <g transform="translate(16 16) rotate(-45)">
+    <rect x="-13" y="-4.5" width="16" height="9" rx="4.5" stroke="#D2E823" stroke-width="3" />
+    <!-- A wide forest stroke under each lime one cuts the gap where the links cross. -->
+    <rect x="-3" y="-4.5" width="16" height="9" rx="4.5" stroke="#254F1A" stroke-width="6" />
+    <rect x="-3" y="-4.5" width="16" height="9" rx="4.5" stroke="#D2E823" stroke-width="3" />
+    <path d="M-7 -4.5H-1.5A4.5 4.5 0 0 1 3 0" stroke="#254F1A" stroke-width="6" />
+    <path d="M-7 -4.5H-1.5A4.5 4.5 0 0 1 3 0" stroke="#D2E823" stroke-width="3" />
+  </g>
+</svg>
