@@ -195,3 +195,31 @@ test("W5 API failure is a 503 page with no internal detail", async () => {
   expect(html).not.toContain("secret");
   expect(html).not.toContain("API returned");
 });
+
+test.each([
+  [200, () => Response.json(fixture)],
+  [404, () => Response.json({}, { status: 404 })],
+  [503, () => new Response("", { status: 500 })],
+])("favicon C1 the %d page links one SVG icon", async (expected, handler) => {
+  const { status, html } = await load(handler);
+  expect(status).toBe(expected);
+  const icons = await select(html, 'link[rel="icon"]');
+  expect(icons).toHaveLength(1);
+  expect(icons[0]?.attrs).toMatchObject({
+    href: "/favicon.svg",
+    type: "image/svg+xml",
+  });
+});
+
+test("favicon C2 the server sends the file without calling the API", async () => {
+  let apiCalls = 0;
+  respond = () => {
+    apiCalls++;
+    return Response.json(fixture);
+  };
+  const response = await fetch(`${origin}/favicon.svg`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("image/svg+xml");
+  expect(await response.text()).toContain("<svg");
+  expect(apiCalls).toBe(0);
+});
