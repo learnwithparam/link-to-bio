@@ -128,3 +128,16 @@ test("SKILL.md states the limit on running jobs once", async () => {
   expect(skill).toContain("At most three jobs run at once.");
   expect(skill).not.toMatch(/one job at a time/i);
 });
+
+test("R4 the command table lists /factory remote and its steps never push to main", async () => {
+  const skill = await read(SKILL);
+  expect(frontmatter(skill)["argument-hint"]).toContain("| remote |");
+  const table = skill.match(/## Commands\n([\s\S]*?)\n## /)?.[1] ?? "";
+  expect(table).toContain("| `/factory remote` |");
+
+  const remote = skill.match(/\n## Remote\n([\s\S]*?)(?=\n## )/)?.[1] ?? "";
+  expect(remote).toContain("Never push to `main`");
+  const pushes = remote.match(/git push[^\n`]*/g) ?? [];
+  expect(pushes).toEqual(["git push -u origin factory/<job-id>"]);
+  expect(remote).not.toMatch(/origin main|--force|merge --no-ff/);
+});

@@ -111,13 +111,13 @@ Change these here before building.
 
 These are not settled by the docs. If one fails, change this spec before building.
 
-- [ ] R1. `make check` passes. The docs warn that Bun can have trouble fetching packages through the cloud proxy.
-- [ ] R2. The factory's agents start, and the builder can be resumed with `SendMessage`.
-- [ ] R3. `gh api` can open a PR.
+- [x] R1. `make check` passes. The docs warn that Bun can have trouble fetching packages through the cloud proxy.
+- [x] R2. The factory's agents start, and the builder can be resumed with `SendMessage`.
+- [x] R3. `gh api` can open a PR.
 
 ### Files (`bun test` in `factory/`, run by `make check`)
 
-- [ ] R4. The command table in `SKILL.md` lists `/factory remote`, and its remote steps never push to `main`.
+- [x] R4. The command table in `SKILL.md` lists `/factory remote`, and its remote steps never push to `main`.
 
 ### By hand
 
@@ -129,5 +129,5 @@ These are not settled by the docs. If one fails, change this spec before buildin
 ### Done
 
 - [ ] `make check` passes with no warnings.
-- [ ] `AGENTS.md` mentions the scheduled task in one line.
+- [x] `AGENTS.md` mentions the scheduled task in one line.
 - [ ] Every check above passes.
