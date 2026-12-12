@@ -1,4 +1,5 @@
 import { z } from "astro/zod";
+import { embedProvider } from "./embed";
 
 const linkSchema = z.object({
   id: z.string(),
@@ -6,14 +7,24 @@ const linkSchema = z.object({
   description: z.string().nullable(),
   price_usd: z.number().int().nonnegative().nullable(),
   url: z.url({ protocol: /^(https?|mailto)$/ }),
+  embed_url: z
+    .string()
+    .refine((url) => embedProvider(url) !== undefined, "embed_url not allowed")
+    .nullable(),
 });
 
-const groupSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  layout: z.enum(["featured", "cards", "pills"]),
-  links: z.array(linkSchema),
-});
+const groupSchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    layout: z.enum(["featured", "cards", "pills"]),
+    links: z.array(linkSchema),
+  })
+  .refine(
+    ({ layout, links }) =>
+      layout === "cards" || links.every((link) => link.embed_url === null),
+    "embeds need the cards layout",
+  );
 
 const profileSchema = z.object({
   username: z.string(),

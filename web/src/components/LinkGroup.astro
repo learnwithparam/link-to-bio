@@ -1,6 +1,7 @@
 ---
 import type { Group } from "../lib/api";
 import { formatPrice } from "../lib/price";
+import Embed from "./Embed.astro";
 
 interface Props {
   group: Group;
@@ -16,6 +17,13 @@ const headingId = `group-${group.id}`;
   <ul role="list" class={group.layout}>
     {
       group.links.map((link) => {
+        if (link.embed_url !== null) {
+          return (
+            <li>
+              <Embed title={link.title} url={link.url} embedUrl={link.embed_url} />
+            </li>
+          );
+        }
         const price = formatPrice(link.price_usd);
         return (
           <li>

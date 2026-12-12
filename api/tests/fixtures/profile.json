@@ -13,7 +13,8 @@
           "title": "Agentic AI Buildcamp for Engineers & PMs",
           "description": "A 4-week live cohort where you design, build and deploy two production agentic AI systems.",
           "price_usd": 1350,
-          "url": "https://maven.com/learnwithparam/agentic-ai-buildcamp"
+          "url": "https://maven.com/learnwithparam/agentic-ai-buildcamp",
+          "embed_url": null
         }
       ]
     },
@@ -27,21 +28,24 @@
           "title": "Build an AI SDLC Software Factory with Claude Code",
           "description": "A 1-day lab wiring CLAUDE.md, skills, worktrees and hooks that turn issues into tested PRs.",
           "price_usd": 350,
-          "url": "https://maven.com/learnwithparam/claude-code-software-factory"
+          "url": "https://maven.com/learnwithparam/claude-code-software-factory",
+          "embed_url": null
         },
         {
           "id": "agentic-ai-system-design",
           "title": "Agentic AI System Design for Engineers & PMs",
           "description": "Design a production agentic architecture for one real workflow: roles, models, MCP tools, approvals and token cost.",
           "price_usd": 350,
-          "url": "https://maven.com/learnwithparam/design-agentic-ai-systems"
+          "url": "https://maven.com/learnwithparam/design-agentic-ai-systems",
+          "embed_url": null
         },
         {
           "id": "ai-agent-governance",
           "title": "AI Agent Governance in Production",
           "description": "Implement agent identity, RBAC permissions, guardrails, durable work and traces in code.",
           "price_usd": 350,
-          "url": "https://maven.com/learnwithparam/ai-agent-governance-in-production"
+          "url": "https://maven.com/learnwithparam/ai-agent-governance-in-production",
+          "embed_url": null
         }
       ]
     },
@@ -55,35 +59,40 @@
           "title": "Maven",
           "description": null,
           "price_usd": null,
-          "url": "https://maven.com/learnwithparam"
+          "url": "https://maven.com/learnwithparam",
+          "embed_url": null
         },
         {
           "id": "linkedin",
           "title": "LinkedIn",
           "description": null,
           "price_usd": null,
-          "url": "https://www.linkedin.com/in/paramanantham"
+          "url": "https://www.linkedin.com/in/paramanantham",
+          "embed_url": null
         },
         {
           "id": "x",
           "title": "X",
           "description": null,
           "price_usd": null,
-          "url": "https://x.com/learnwithparam"
+          "url": "https://x.com/learnwithparam",
+          "embed_url": null
         },
         {
           "id": "github",
           "title": "GitHub",
           "description": null,
           "price_usd": null,
-          "url": "https://github.com/learnwithparam"
+          "url": "https://github.com/learnwithparam",
+          "embed_url": null
         },
         {
           "id": "website",
           "title": "Website",
           "description": null,
           "price_usd": null,
-          "url": "https://learnwithparam.com"
+          "url": "https://learnwithparam.com",
+          "embed_url": null
         }
       ]
     }
