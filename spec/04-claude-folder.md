@@ -2,7 +2,7 @@
 
 One or two small, useful examples for each part of `.claude/`, so a workshop can show what each is for and when to choose it.
 
-Status: draft on 2026-12-12, waiting for approval. Formats come from the [Claude Code docs](https://code.claude.com/docs/en/claude-directory), read on that date.
+Status: approved on 2026-12-12. Formats come from the [Claude Code docs](https://code.claude.com/docs/en/claude-directory), read on that date.
 
 ## Scope
 

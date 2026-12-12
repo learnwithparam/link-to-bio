@@ -2,7 +2,7 @@
 
 Adds a plan with a stop for human decisions, a PR with evidence for every job, and a record of why things were decided.
 
-Status: draft on 2026-12-12, waiting for approval. Build [spec 02](02-factory.md) first. Where the two disagree, this one wins.
+Status: approved on 2026-12-12. Build [spec 02](02-factory.md) first. Where the two disagree, this one wins.
 
 ## Scope
 
