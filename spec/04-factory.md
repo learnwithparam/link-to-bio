@@ -1,4 +1,4 @@
-# Spec 03: Factory upgrades
+# Spec 04: Factory upgrades
 
 Adds a plan with a stop for human decisions, a PR with evidence for every job, and a record of why things were decided.
 
@@ -8,7 +8,7 @@ Status: approved on 2026-12-12. Build [spec 02](02-factory.md) first. Where the 
 
 In: a planner, acceptance criteria for risks, a PR template with screenshots, a blast radius check, a decision log and ADRs.
 
-Out: skills, rules and commands the loop does not need, including `/retro` ([spec 04](04-claude-folder.md)), packaging the factory for other repos, hosted CI, screenshots in the dashboard, video.
+Out: skills, rules and commands the loop does not need, including `/retro` ([spec 05](05-claude-folder.md)), packaging the factory for other repos, hosted CI, screenshots in the dashboard, video.
 
 ## The loop
 

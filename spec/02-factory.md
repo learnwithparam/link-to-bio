@@ -2,7 +2,7 @@
 
 One skill, `/factory`, that takes a feature request through spec, build, four reviews and a risk decision, then merges it, opens a PR or asks a human.
 
-Status: approved on 2026-12-12. Claude Code behavior checked against its docs on 2026-12-12. Larger changes are in [spec 03](03-factory.md).
+Status: approved on 2026-12-12. Claude Code behavior checked against its docs on 2026-12-12. Larger changes are in [spec 04](04-factory.md).
 
 ## Scope
 

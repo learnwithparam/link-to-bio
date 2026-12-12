@@ -6,3 +6,5 @@
 - [x] **004-improve-factory**: Support our factory to take on multiple available tasks at once, with a queue system and progress tracking for each task. The factory dashboard should show the details of each cards and their stages more clearly. Take upto 3 tasks max at a time.
 - [x] **005-favicon**: Create a favicon for the website. (005-favicon)
 - [x] **006-add-my-photo**: From my profile links, find a photo and add it to the profile page with circular crop and a subtle shadow. If no photo is found, use a default avatar. (006-add-my-photo)
+- [ ] **007-skip-link**: Add a "Skip to links" link as the first thing a keyboard user reaches on the profile page. It is hidden until it has focus.
+- [ ] **008-theme-color**: Add a `theme-color` meta tag to every page, matching the forest page background, so the mobile browser bar blends in.
