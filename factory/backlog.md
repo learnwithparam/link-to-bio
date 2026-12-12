@@ -4,3 +4,5 @@
 - [ ] **002-click-analytics**: Add click tracking (`POST /api/click` and `GET /api/analytics`) capturing link ID, timestamp, referrer, and UTM parameters with anonymized visitor hashes, plus a clean stats view.
 - [ ] **003-custom-html-embed**: Add support for custom HTML/iframe embed blocks on the profile page so creators can embed external widgets (YouTube, Substack, Calendly) directly between link cards.
 - [x] **004-improve-factory**: Support our factory to take on multiple available tasks at once, with a queue system and progress tracking for each task. The factory dashboard should show the details of each cards and their stages more clearly. Take upto 3 tasks max at a time.
+- [] **005-favicon**: Create a favicon for the website.
+- [] **006-add-my-photo**: From my profile links, find a photo and add it to the profile page with circular crop and a subtle shadow. If no photo is found, use a default avatar.
