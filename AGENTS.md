@@ -20,7 +20,8 @@ Use `bun` and `bunx`, never npm, pnpm or yarn.
 Set `WEB_PORT` and `API_PORT` to change them, such as to run a worktree beside `main`.
 `API_ADDR` sets where the API listens, and `API_URL` tells `web/` where to find it.
 
-`make factory` serves the dashboard at `http://127.0.0.1:8084/dashboard.html`.
+`make factory` serves the dashboard at `http://127.0.0.1:8084/dashboard.html`. `make dev` does not start it, so run both to see everything.
+The port is fixed. If that URL already responds, the dashboard is running: use it, do not start another.
 
 Done means `make check` passes with no warnings and you ran the changed page or route.
 

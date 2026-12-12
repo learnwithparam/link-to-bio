@@ -84,6 +84,16 @@ test("F4 the dashboard is self-contained, inserts only text and uses design.md c
   expect(html.match(raw)).toHaveLength(colors.length);
 });
 
+test("the dashboard has one URL in the Makefile, AGENTS.md and SKILL.md", async () => {
+  const makefile = await read("Makefile");
+  const port = makefile.match(/http\.server (\d+) --bind 127\.0\.0\.1/)?.[1];
+  expect(port).toBeDefined();
+  for (const path of ["Makefile", "AGENTS.md", ".claude/skills/factory/SKILL.md"]) {
+    const urls = (await read(path)).match(/http:\/\/[\w.:]+\/dashboard\.html/g);
+    expect({ path, urls }).toEqual({ path, urls: [`http://127.0.0.1:${port}/dashboard.html`] });
+  }
+});
+
 test("the dashboard has a column for every stage", async () => {
   const html = await read("factory/dashboard.html");
   expect(html).toContain(`const STAGES = ${JSON.stringify(STAGES).replaceAll(",", ", ")};`);

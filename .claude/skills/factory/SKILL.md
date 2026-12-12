@@ -73,7 +73,7 @@ With no input, print this table. If a job id is unknown or the job is in the wro
 
 ## The board
 
-`factory/board.json` drives the dashboard (`make factory`). Only you write it: write `factory/board.json.tmp`, then `mv` it into place. If it is missing, start from `{ "jobs": [] }`. Update it at every step.
+`factory/board.json` drives the dashboard at `http://127.0.0.1:8084/dashboard.html`. Only you write it: write `factory/board.json.tmp`, then `mv` it into place. If it is missing, start from `{ "jobs": [] }`. Update it at every step.
 
 ```json
 {
@@ -98,7 +98,7 @@ A job id is `NNN-slug`. `NNN` is one more than the highest number in the board, 
 
 ## Run a job
 
-1. **Preflight.** Check that the root checkout is on `main`. Run `git fetch origin`. If `git log origin/main..main` lists commits, stop and show them, because the merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print `brew install worktrunk`.
+1. **Preflight.** Check that the root checkout is on `main`. Run `git fetch origin`. If `git log origin/main..main` lists commits, stop and show them, because the merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print `brew install worktrunk`. If the dashboard URL does not respond, run `make factory` in the background from the root checkout. Print the URL. A dashboard that fails to start does not stop the job.
 2. **Spec.** Add the job at stage `spec` and create `factory/jobs/<job-id>/`. For `next`, check the item off now: `- [x] Add a favicon (004-favicon)`. Spawn `spec-writer`, then copy `RISK` from line 1 of `spec.md` to the board.
 3. **Build.** Set stage `build`. Create the worktree, spawn `builder` described as `builder-<job-id>`, and save its agent ID as `builder`.
 
