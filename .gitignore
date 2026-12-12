@@ -5,3 +5,7 @@ target/
 .env
 .env.*
 .DS_Store
+factory/board.json
+factory/board.json.tmp
+factory/jobs/
+.claude/worktrees/
