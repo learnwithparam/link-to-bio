@@ -30,6 +30,8 @@ const profileSchema = z.object({
   username: z.string(),
   name: z.string(),
   bio: z.string(),
+  // Only a file this app serves, never another host.
+  avatar_url: z.string().regex(/^\/avatars\/[\w-]+\.\w+$/).nullable(),
   groups: z.array(groupSchema),
 });
 

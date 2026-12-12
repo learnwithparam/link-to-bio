@@ -76,6 +76,7 @@
   /* Links page sizes, from spec/01-links.md */
   --page-width: 640px;
   --touch-target: 44px;
+  --avatar-size: 96px;
 
   /* Embeds */
   --embed-youtube-ratio: 16 / 9;

@@ -7,6 +7,8 @@ pub struct Profile {
     pub username: &'static str,
     pub name: &'static str,
     pub bio: &'static str,
+    /// A path on the web app, or `None` when there is no photo.
+    pub avatar_url: Option<&'static str>,
     pub groups: &'static [Group],
 }
 
@@ -73,6 +75,7 @@ static LEARNWITHPARAM: Profile = Profile {
     username: "learnwithparam",
     name: "Param Harrison",
     bio: "Founder at KaaS.team, engineering leader and Agentic AI educator.",
+    avatar_url: Some("/avatars/learnwithparam.jpg"),
     groups: &[
         Group {
             id: "buildcamp",
