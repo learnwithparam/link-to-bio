@@ -1,5 +1,5 @@
 # Backlog
 
-- [ ] **001-social-share-modal**: Build a Linktree-style Share modal triggered by the top Share pill, featuring one-click Copy Link ("Copied!" toast), direct share links (X, LinkedIn, WhatsApp, Email), and a QR code for the profile URL.
+- [x] **001-social-share-modal**: Build a Linktree-style Share modal triggered by the top Share pill, featuring one-click Copy Link ("Copied!" toast), direct share links (X, LinkedIn, WhatsApp, Email), and a QR code for the profile URL. (001-social-share-modal)
 - [ ] **002-click-analytics**: Add click tracking (`POST /api/click` and `GET /api/analytics`) capturing link ID, timestamp, referrer, and UTM parameters with anonymized visitor hashes, plus a clean stats view.
 - [ ] **003-custom-html-embed**: Add support for custom HTML/iframe embed blocks on the profile page so creators can embed external widgets (YouTube, Substack, Calendly) directly between link cards.
