@@ -25,6 +25,8 @@ Set `WEB_PORT` and `API_PORT` to change them, such as to run a worktree beside `
 `make factory` serves the dashboard at `http://127.0.0.1:8084/dashboard.html`. `make dev` does not start it, so run both to see everything.
 The port is fixed. If that URL already responds, the dashboard is running: use it, do not start another.
 
+A weekly scheduled task is planned to run `/factory remote` in the cloud and open one PR. Spec 03 describes it, and it is created by hand after that spec is merged.
+
 Done means `make check` passes with no warnings and you ran the changed page or route.
 
 ## Read before writing
