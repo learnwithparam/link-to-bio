@@ -57,13 +57,43 @@
   #status:empty { display: none; }
 
   #board {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
-    gap: var(--space-6) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     margin-top: var(--space-6);
   }
 
-  ul { display: grid; gap: var(--space-3); margin-top: var(--space-3); padding: 0; list-style: none; }
+  /* A stage folds to a bar on a narrow page and to a rail on a wide one. */
+  .toggle {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .toggle::after { content: "−" / ""; }
+  .toggle[aria-expanded="false"] { border-color: currentColor; }
+  .toggle[aria-expanded="false"]::after { content: "+" / ""; }
+  .toggle:hover { background: var(--color-lime); color: var(--color-forest); }
+  .toggle:focus-visible { outline: 2px solid var(--color-lime); outline-offset: 3px; }
+  .empty { margin-top: var(--space-3); padding: 0 var(--space-3); }
+
+  @media (min-width: 64rem) {
+    #board { flex-flow: row wrap; }
+    section { flex: 1 1 14rem; max-width: 28rem; }
+    section.folded { flex: none; }
+    .folded .toggle { width: auto; height: 12rem; padding: var(--space-3) var(--space-2); writing-mode: vertical-rl; }
+  }
+
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: var(--space-3); margin-top: var(--space-3); padding: 0; list-style: none; }
 
   .card {
     position: relative;
@@ -90,7 +120,7 @@
   .card a { position: relative; z-index: 1; color: inherit; font-weight: 700; }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
-  .feature { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .feature { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 
   .steps { display: flex; gap: 2px; width: 100%; }
   .step { flex: 1; height: var(--space-2); border: 1px solid var(--color-slate); border-radius: var(--radius-pill); background: var(--color-stone); }
@@ -105,8 +135,8 @@
   .needs-human .badge.high { background: var(--color-white); color: var(--color-ink); }
 
   .round b { width: 100%; }
-  .round { display: flex; flex-wrap: wrap; gap: 2px; font: var(--text-label); white-space: nowrap; }
-  .chip { padding: var(--space-1) 2px; border: 1px solid transparent; }
+  .round { display: flex; flex-wrap: wrap; gap: var(--space-1); font: var(--text-label); white-space: nowrap; }
+  .chip { padding: var(--space-1) var(--space-2); border: 1px solid transparent; }
   .chip.PENDING { background: var(--color-stone); color: var(--color-slate); }
   .chip.PASS { background: var(--color-forest); color: var(--color-white); }
   .chip.CHANGES { background: var(--color-burgundy); color: var(--color-white); }
@@ -149,7 +179,7 @@
 <body>
 <main>
   <h1>Software factory</h1>
-  <p class="legend">Reviews: S security, U UX, I UI, C code. ✓ pass, ✗ changes, … pending.</p>
+  <p class="legend">Reviews: ✓ pass, ✗ changes, … pending.</p>
   <p id="status" role="status"></p>
   <div id="board"></div>
 </main>
@@ -176,7 +206,7 @@
     "needs-human": "Needs you"
   };
   const STEPS = ["queued", "spec", "build", "review", "approver"];
-  const REVIEWERS = [["security", "S", "Security"], ["ux", "U", "UX"], ["ui", "I", "UI"], ["code", "C", "Code"]];
+  const REVIEWERS = [["security", "Security"], ["ux", "UX"], ["ui", "UI"], ["code", "Code"]];
   const MARKS = { PENDING: "…", PASS: "✓", CHANGES: "✗" };
   const BADGES = { low: "low", medium: "med", high: "high" };
   const POLL_MS = 2000;
@@ -220,11 +250,11 @@
   async function roundRow(job, round) {
     const row = el("div", "round");
     row.append(el("b", "", `Round ${round}`));
-    for (const [key, letter, name] of REVIEWERS) {
+    for (const [key, name] of REVIEWERS) {
       const value = await verdict(job, round, key);
       const chip = el("span", `chip ${value}`);
       chip.title = `${name}: ${value}`;
-      const short = el("span", "", `${letter}${MARKS[value]}`);
+      const short = el("span", "", `${name} ${MARKS[value]}`);
       short.ariaHidden = "true";
       chip.append(short, el("span", "sr-only", chip.title));
       row.append(chip);
@@ -290,24 +320,68 @@
     return item;
   }
 
+  /* Stages the person folded or opened by hand. The rest are open only if they have jobs. */
+  const SAVED = "factory-stages";
+  let choices = {};
+  try {
+    choices = JSON.parse(localStorage.getItem(SAVED)) ?? {};
+  } catch (error) {
+    console.error(error);
+  }
+
+  function choose(stage, open, byDefault) {
+    if (open === byDefault) delete choices[stage];
+    else choices[stage] = open;
+    try {
+      localStorage.setItem(SAVED, JSON.stringify(choices));
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   async function column(stage, jobs) {
+    const cards = await Promise.all(jobs.filter((job) => job.stage === stage).map(card));
     const section = el("section");
-    const list = el("ul");
-    for (const job of jobs.filter((entry) => entry.stage === stage)) list.append(await card(job));
-    section.append(el("h2", "", `${STAGES[stage]} (${list.children.length})`));
-    if (list.children.length) section.append(list);
+    const toggle = el("button", "toggle", `${STAGES[stage]} (${cards.length})`);
+    toggle.type = "button";
+    toggle.dataset.stage = stage;
+    const body = cards.length ? el("ul") : el("p", "empty", "No jobs here.");
+    body.append(...cards);
+    body.id = `stage-${stage}`;
+    toggle.setAttribute("aria-controls", body.id);
+
+    const show = (open) => {
+      section.className = open ? "" : "folded";
+      toggle.ariaExpanded = String(open);
+      body.hidden = !open;
+    };
+    const byDefault = cards.length > 0;
+    show(choices[stage] ?? byDefault);
+    toggle.addEventListener("click", () => {
+      const open = body.hidden;
+      choose(stage, open, byDefault);
+      show(open);
+    });
+
+    const heading = el("h2");
+    heading.append(toggle);
+    section.append(heading, body);
     return section;
   }
 
+  /* If the card's stage is folded, its heading takes the focus. */
   function focusCard(id) {
-    [...board.querySelectorAll("button")].find((button) => button.dataset.job === id)?.focus();
+    const button = [...board.querySelectorAll("[data-job]")].find((entry) => entry.dataset.job === id);
+    const section = button?.closest("section");
+    (section?.className === "folded" ? section.querySelector(".toggle") : button)?.focus();
   }
 
   async function render(jobs) {
     const columns = jobs.length ? await Promise.all(Object.keys(STAGES).map((stage) => column(stage, jobs))) : [];
-    const focused = document.activeElement?.dataset.job;
+    const { job: focused, stage: focusedStage } = document.activeElement?.dataset ?? {};
     board.replaceChildren(...columns);
     if (focused) focusCard(focused);
+    if (focusedStage) board.querySelector(`[data-stage="${focusedStage}"]`)?.focus();
     const open = panel.open && jobs.find((job) => job.id === openJob);
     if (open) showDetails(open);
   }

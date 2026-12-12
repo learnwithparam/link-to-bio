@@ -336,20 +336,21 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```text
   Software factory
 
-  Queued   Spec   Build   Review           Decision   Merged   PR open   Needs you
-                          +--------------+                               +--------------+
-                          | 004-favicon  |                               | 005-login    |
-                          | Add a favicon|                               | Add sign-in  |
-                          | low          |                               | high         |
-                          | [=][=][=][>] |                               | Stopped      |
-                          | Now: Review. |                               | Adds auth.   |
-                          | Since 09:30  |                               | Since 09:45  |
-                          | Round 1      |                               | Round 1      |
-                          | S U I C      |                               | S U I C      |
-                          +--------------+                               +--------------+
+  +-+ +-+ +-+  Review (1)             -  +-+ +-+ +-+  Needs you (1)          -
+  |Q| |S| |B|  +------------------------+  |D| |M| |P|  +------------------------+
+  |u| |p| |u|  | 004-favicon            |  |e| |e| |R|  | 005-login              |
+  |e| |e| |i|  | Add a favicon          |  |c| |r| | |  | Add sign-in            |
+  |u| |c| |l|  | low                    |  |i| |g| |o|  | high                   |
+  |e| | | |d|  | [=][=][=][>][ ]        |  |s| |e| |p|  | Stopped: Adds auth.    |
+  |d| | | | |  | Now: Review.           |  |i| |d| |e|  | Since 09:45            |
+  | | | | | |  | Since 09:30            |  |o| | | |n|  | Round 1                |
+  | | | | | |  | Round 1                |  |n| | | | |  | Security UX UI Code    |
+  |+| |+| |+|  | Security UX UI Code    |  |+| |+| |+|  +------------------------+
+  +-+ +-+ +-+  +------------------------+  +-+ +-+ +-+
 ```
 
 - It polls `board.json` every 2 seconds without caching, and moves each card to the column for its stage.
+- A stage with jobs is open and an empty one is folded, so the cards get the space. Its heading folds or opens it, and the browser remembers that choice. From 1024px a folded stage is a narrow rail beside the others. Below that, stages stack and a folded one is a single bar.
 - A card shows the job id, the start of its feature text, a `low`, `med` or `high` badge, its progress, when it entered the stage, and its PR link if there is one.
 - Progress covers Queued, Spec, Build, Review and Decision, and names the steps that are done and the current one. `merged` and `pr-open` show all five done. `needs-human` shows "Stopped", because the board does not record where it stopped.
 - Each round has a row of four chips: Security, UX, UI and Code. The current round comes from the board. Earlier rounds come from the first line of each review file.
