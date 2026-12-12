@@ -1,4 +1,4 @@
-# Spec 04: The .claude folder
+# Spec 05: The .claude folder
 
 One or two small, useful examples for each part of `.claude/`, so a workshop can show what each is for and when to choose it.
 
