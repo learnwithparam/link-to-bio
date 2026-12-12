@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import analytics from "../../api/tests/fixtures/analytics.json";
 import fixture from "../../api/tests/fixtures/profile.json";
 
 // Builds the site and runs the real server against a stub API.
 const webDir = new URL("..", import.meta.url).pathname;
-let respond: () => Response;
-const api = Bun.serve({ port: 0, fetch: () => respond() });
+let respond: (request: Request) => Response;
+const api = Bun.serve({ port: 0, fetch: (request) => respond(request) });
 let server: Bun.Subprocess | undefined;
 let origin = "";
 
@@ -145,15 +146,27 @@ test("C12 opens the networks in a new tab and email in place", async () => {
   ]);
 });
 
-test("C7 ships only the share script", async () => {
+test("C17 ships only the share and click scripts", async () => {
   const { html } = await load(() => Response.json(fixture));
   const scripts = await select(html, "script");
-  expect(scripts).toHaveLength(1);
-  const { attrs, text } = scripts[0]!;
-  const source = attrs.src
-    ? await (await fetch(new URL(attrs.src, origin))).text()
-    : text;
-  expect(source).toContain("#share-dialog");
+  const sources = await Promise.all(
+    scripts.map(async ({ attrs, text }) =>
+      attrs.src ? (await fetch(new URL(attrs.src, origin))).text() : text,
+    ),
+  );
+  expect(sources).toHaveLength(2);
+  for (const marker of ["#share-dialog", "/api/click"]) {
+    expect(sources.filter((source) => source.includes(marker))).toHaveLength(1);
+  }
+});
+
+test("C17 C18 marks the 9 profile links, and only those, for the click script", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const links = await select(html, "a[data-link-id]");
+  expect<unknown>(links.map(({ attrs }) => attrs["data-link-id"])).toEqual(
+    fixture.groups.flatMap<{ id: string }>((group) => group.links).map(({ id }) => id),
+  );
+  expect(await select(html, "dialog a[data-link-id]")).toEqual([]);
 });
 
 test.each([404, 500])(
@@ -194,4 +207,100 @@ test("W5 API failure is a 503 page with no internal detail", async () => {
   );
   expect(html).not.toContain("secret");
   expect(html).not.toContain("API returned");
+});
+
+async function loadStats(
+  handler: (request: Request) => Response,
+  authorization?: string,
+) {
+  respond = handler;
+  const response = await fetch(`${origin}/stats`, {
+    headers: authorization ? { authorization } : {},
+  });
+  const html = await response.text();
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const [robots] = await select(html, 'meta[name="robots"]');
+  expect(robots?.attrs.content).toBe("noindex");
+  expect(await select(html, "script")).toEqual([]);
+  return { response, html };
+}
+
+test("C15 /stats passes the credentials to the API and is not a profile", async () => {
+  const requests: [string, string | null][] = [];
+  const { response } = await loadStats((request) => {
+    const { pathname } = new URL(request.url);
+    requests.push([pathname, request.headers.get("authorization")]);
+    return Response.json(analytics);
+  }, "Basic abc");
+  expect(response.status).toBe(200);
+  expect(requests).toEqual([["/api/analytics", "Basic abc"]]);
+});
+
+test("C15 an API 401 asks for the password", async () => {
+  const { response, html } = await loadStats(() =>
+    Response.json({ error: "unauthorized" }, { status: 401 }),
+  );
+  expect(response.status).toBe(401);
+  expect(response.headers.get("www-authenticate")).toStartWith("Basic ");
+  expect((await select(html, "h1"))[0]?.text).toBe("Password required");
+});
+
+test("C15 an API failure is a 503 page with no internal detail", async () => {
+  const { response, html } = await loadStats(
+    () => new Response("secret stack trace", { status: 500 }),
+  );
+  expect(response.status).toBe(503);
+  expect(response.headers.get("www-authenticate")).toBeNull();
+  expect((await select(html, "h1"))[0]?.text).toBe(
+    "This page is unavailable. Try again shortly.",
+  );
+  expect(html).not.toContain("secret");
+  expect(html).not.toContain("API returned");
+});
+
+const texts = async (html: string, selector: string) =>
+  (await select(html, selector)).map(({ text }) => text.trim());
+
+test("C16 /stats shows the totals, then the three tables", async () => {
+  const { html } = await loadStats(() => Response.json(analytics));
+  expect(await texts(html, "dt")).toEqual(["Clicks", "Daily visitors"]);
+  expect(await texts(html, "dd")).toEqual(["12", "7"]);
+  expect(await texts(html, "h2")).toEqual(["Links", "Referrers", "Campaigns"]);
+  expect(await select(html, "table")).toHaveLength(3);
+  expect(await texts(html, 'thead th[scope="col"]')).toEqual([
+    ...["Link", "Clicks", "Daily visitors"],
+    ...["Site", "Clicks"],
+    ...["Source / medium", "Campaign", "Clicks"],
+  ]);
+  const cells = await texts(html, "tbody th, tbody td");
+  expect(cells.slice(0, 3)).toEqual(["Maven", "5", "4"]);
+  expect(cells.slice(9 * 3)).toEqual([
+    ...["www.linkedin.com", "8", "Direct", "3", "news.example", "1"],
+    ...["newsletter / email", "launch", "3", "x / None", "None", "2"],
+  ]);
+});
+
+test("C16 /stats says when there are no clicks or no campaigns", async () => {
+  const none = { ...analytics, clicks: 0, visitors: 0, referrers: [], campaigns: [] };
+  const empty = await loadStats(() => Response.json(none));
+  expect(empty.html).toContain("No clicks yet.");
+  expect(await select(empty.html, "table")).toEqual([]);
+
+  const direct = await loadStats(() => Response.json({ ...analytics, campaigns: [] }));
+  expect(direct.html).not.toContain("No clicks yet.");
+  expect(direct.html).toContain("No clicks from campaigns yet.");
+});
+
+test("C16 /stats shows HTML in visitor text as text", async () => {
+  const attack = "<img src=x onerror=alert(1)>";
+  const { html } = await loadStats(() =>
+    Response.json({
+      ...analytics,
+      referrers: [{ host: attack, clicks: 1 }],
+      campaigns: [{ source: attack, medium: attack, campaign: attack, clicks: 1234 }],
+    }),
+  );
+  expect(await select(html, "img")).toEqual([]);
+  expect(html.split("&lt;img src=x onerror=alert(1)&gt;")).toHaveLength(5);
+  expect((await texts(html, "tbody td")).at(-1)).toBe("1,234");
 });

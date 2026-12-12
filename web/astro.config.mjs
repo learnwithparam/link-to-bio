@@ -7,6 +7,18 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 8082 },
   output: "server",
   adapter: node({ mode: "standalone" }),
+  // In dev, the browser reaches the API through the page's own origin. `xfwd`
+  // appends the visitor's address to X-Forwarded-For, as a deployed proxy must.
+  vite: {
+    server: {
+      proxy: {
+        "/api/": {
+          target: process.env.API_URL ?? "http://127.0.0.1:8083",
+          xfwd: true,
+        },
+      },
+    },
+  },
   // Only the weights the page uses. Files are self-hosted at build time.
   fonts: [
     {

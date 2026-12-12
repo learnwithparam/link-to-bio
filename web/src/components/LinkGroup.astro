@@ -19,7 +19,11 @@ const headingId = `group-${group.id}`;
         const price = formatPrice(link.price_usd);
         return (
           <li>
-            <a href={link.url} rel="noopener noreferrer nofollow ugc">
+            <a
+              href={link.url}
+              rel="noopener noreferrer nofollow ugc"
+              data-link-id={link.id}
+            >
               <span class="title">{link.title}</span>
               {price && <span class="price">{price}</span>}
               {link.description && <p>{link.description}</p>}
@@ -30,6 +34,32 @@ const headingId = `group-${group.id}`;
     }
   </ul>
 </section>
+
+<script>
+  import { clickRequest } from "../lib/click";
+
+  function report(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[data-link-id]");
+    if (!link) return;
+    const body = clickRequest(
+      link.dataset.linkId ?? "",
+      location.href,
+      document.referrer,
+    );
+    // A beacon outlives the page, so the link opens without waiting for it.
+    navigator.sendBeacon(
+      "/api/click",
+      new Blob([JSON.stringify(body)], { type: "application/json" }),
+    );
+  }
+
+  // Enter also fires "click". The middle button fires only "auxclick", as does the right.
+  document.addEventListener("click", report);
+  document.addEventListener("auxclick", (event) => {
+    if (event.button === 1) report(event);
+  });
+</script>
 
 <style>
   section {

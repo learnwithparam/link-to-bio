@@ -39,6 +39,11 @@ pub fn find(username: &str) -> Option<&'static Profile> {
     (username == LEARNWITHPARAM.username).then_some(&LEARNWITHPARAM)
 }
 
+/// Every link, in the order the page shows them.
+pub fn links() -> impl Iterator<Item = &'static Link> {
+    LEARNWITHPARAM.groups.iter().flat_map(|group| group.links)
+}
+
 const fn offer(
     id: &'static str,
     title: &'static str,

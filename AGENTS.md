@@ -19,6 +19,8 @@ Use `bun` and `bunx`, never npm, pnpm or yarn.
 `make dev` runs both: the page at `http://127.0.0.1:8082/learnwithparam`, the API on 8083.
 Set `WEB_PORT` and `API_PORT` to change them, such as to run a worktree beside `main`.
 `API_ADDR` sets where the API listens, and `API_URL` tells `web/` where to find it.
+`STATS_PASSWORD` opens the stats page at `/stats`, with any username. Under 32 characters, or unset, nobody can open it.
+`DATABASE_PATH` sets the SQLite file for clicks. The default is `clicks.db` where the API runs, so `api/clicks.db`.
 
 `make factory` serves the dashboard at `http://127.0.0.1:8084/dashboard.html`. `make dev` does not start it, so run both to see everything.
 The port is fixed. If that URL already responds, the dashboard is running: use it, do not start another.

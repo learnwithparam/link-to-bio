@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import analytics from "../../api/tests/fixtures/analytics.json";
 import fixture from "../../api/tests/fixtures/profile.json";
-import { getProfile } from "../src/lib/api";
+import { getAnalytics, getProfile } from "../src/lib/api";
 import { formatPrice } from "../src/lib/price";
 
 let respond: (request: Request) => Response;
@@ -61,6 +62,39 @@ describe("getProfile", () => {
     process.env.API_URL = closed.url.href;
     await closed.stop(true);
     expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+  });
+});
+
+describe("getAnalytics", () => {
+  test("C14 parses the API fixture and passes the credentials on", async () => {
+    let authorization: string | null = "";
+    respond = (request) => {
+      authorization = request.headers.get("authorization");
+      return Response.json(analytics);
+    };
+    const ok = { state: "ok", analytics };
+    expect<unknown>(await getAnalytics("Basic abc")).toEqual(ok);
+    expect(authorization).toBe("Basic abc");
+    await getAnalytics(null);
+    expect(authorization).toBeNull();
+  });
+
+  test.each<[string, string, () => Response]>([
+    ["401", "unauthorized", () => new Response("no", { status: 401 })],
+    ["500", "unavailable", () => new Response("boom", { status: 500 })],
+    ["503", "unavailable", () => new Response("boom", { status: 503 })],
+    ["malformed JSON", "unavailable", () => new Response("{")],
+    ["the wrong shape", "unavailable", () => Response.json({ days: 30 })],
+  ])("C14 maps %s to %s", async (_name, state, handler) => {
+    respond = handler;
+    expect<string>((await getAnalytics("Basic abc")).state).toBe(state);
+  });
+
+  test("C14 maps a network failure to unavailable", async () => {
+    const closed = Bun.serve({ port: 0, fetch: () => new Response() });
+    process.env.API_URL = closed.url.href;
+    await closed.stop(true);
+    expect((await getAnalytics(null)).state).toBe("unavailable");
   });
 });
 
