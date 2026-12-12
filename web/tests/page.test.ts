@@ -223,3 +223,52 @@ test("favicon C2 the server sends the file without calling the API", async () =>
   expect(await response.text()).toContain("<svg");
   expect(apiCalls).toBe(0);
 });
+
+test("avatar C3 renders one photo between the Share button and the name", async () => {
+  const avatar_url = "/avatars/someone.webp";
+  const { html } = await load(() => Response.json({ ...fixture, avatar_url }));
+  const images = await select(html, "img");
+  expect(images).toHaveLength(1);
+  expect(images[0]?.attrs).toMatchObject({
+    src: avatar_url,
+    alt: "Photo of Param Harrison",
+  });
+  const elements = await select(html, "#share-open, img, h1");
+  expect(elements.map(({ attrs, text }) => attrs.src ?? text)).toEqual([
+    "Share",
+    avatar_url,
+    "Param Harrison",
+  ]);
+});
+
+test("avatar C4 renders the default with an empty alt when there is no photo", async () => {
+  const { html } = await load(() =>
+    Response.json({ ...fixture, avatar_url: null }),
+  );
+  const images = await select(html, "img");
+  expect(images).toHaveLength(1);
+  expect(images[0]?.attrs).toMatchObject({
+    src: "/avatars/default.svg",
+    alt: "",
+  });
+});
+
+test.each(
+  [fixture.avatar_url, "/avatars/default.svg"].filter((path) => path !== null),
+)("avatar C5 the server sends %s without calling the API", async (path) => {
+  let apiCalls = 0;
+  respond = () => {
+    apiCalls++;
+    return Response.json(fixture);
+  };
+  const response = await fetch(origin + path);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("image/");
+  expect(apiCalls).toBe(0);
+});
+
+test.each([404, 500])("avatar C9 an API %d renders no avatar", async (status) => {
+  const { html } = await load(() => Response.json({}, { status }));
+  expect(await select(html, "h1")).toHaveLength(1);
+  expect(await select(html, "img")).toEqual([]);
+});

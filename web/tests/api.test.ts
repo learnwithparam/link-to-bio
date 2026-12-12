@@ -56,6 +56,32 @@ describe("getProfile", () => {
     expect((await getProfile("learnwithparam")).state).toBe("unavailable");
   });
 
+  const withAvatar = (avatar_url: unknown) => ({ ...fixture, avatar_url });
+
+  test.each([null, "/avatars/someone.webp"])(
+    "avatar C2 accepts %p",
+    async (avatar_url) => {
+      respond = () => Response.json(withAvatar(avatar_url));
+      expect<unknown>(await getProfile("learnwithparam")).toEqual({
+        state: "ok",
+        profile: withAvatar(avatar_url),
+      });
+    },
+  );
+
+  // JSON drops an undefined value, so the last case is a missing field.
+  test.each([
+    "https://example.com/a.jpg",
+    "//example.com/a.jpg",
+    "javascript:alert(1)",
+    "/avatars/../a.jpg",
+    "/avatars//example.com/a.jpg",
+    undefined,
+  ])("avatar C2 maps %p to unavailable", async (avatar_url) => {
+    respond = () => Response.json(withAvatar(avatar_url));
+    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+  });
+
   test("W2 maps a network failure to unavailable", async () => {
     const closed = Bun.serve({ port: 0, fetch: () => new Response() });
     process.env.API_URL = closed.url.href;
