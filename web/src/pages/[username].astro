@@ -18,6 +18,13 @@ if (result.state === "not_found") {
   result.state === "ok" && (
     <Page title={`${result.profile.name} | Links`} description={result.profile.bio}>
       <Share name={result.profile.name} />
+      <img
+        class="avatar"
+        src={result.profile.avatar_url ?? "/avatars/default.svg"}
+        alt={result.profile.avatar_url ? `Photo of ${result.profile.name}` : ""}
+        width="96"
+        height="96"
+      />
       <h1>{result.profile.name}</h1>
       <p class="bio">{result.profile.bio}</p>
       {result.profile.groups
@@ -42,6 +49,16 @@ if (result.state === "not_found") {
 }
 
 <style>
+  .avatar {
+    display: block;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    margin: 0 auto var(--space-4);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-soft);
+    object-fit: cover;
+  }
+
   .bio {
     margin-top: var(--space-4);
     text-align: center;

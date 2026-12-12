@@ -57,6 +57,80 @@ describe("getProfile", () => {
     expect((await getProfile("learnwithparam")).state).toBe("unavailable");
   });
 
+  const withAvatar = (avatar_url: unknown) => ({ ...fixture, avatar_url });
+
+  test.each([null, "/avatars/someone.webp"])(
+    "avatar C2 accepts %p",
+    async (avatar_url) => {
+      respond = () => Response.json(withAvatar(avatar_url));
+      expect<unknown>(await getProfile("learnwithparam")).toEqual({
+        state: "ok",
+        profile: withAvatar(avatar_url),
+      });
+    },
+  );
+
+  // JSON drops an undefined value, so the last case is a missing field.
+  test.each([
+    "https://example.com/a.jpg",
+    "//example.com/a.jpg",
+    "javascript:alert(1)",
+    "/avatars/../a.jpg",
+    "/avatars//example.com/a.jpg",
+    undefined,
+  ])("avatar C2 maps %p to unavailable", async (avatar_url) => {
+    respond = () => Response.json(withAvatar(avatar_url));
+    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+  });
+
+  const withEmbed = (embed_url: string, group = 1) => {
+    const groups = fixture.groups.map(({ links, ...rest }, index) => ({
+      ...rest,
+      links: links.map((link, position) =>
+        index === group && position === 0 ? { ...link, embed_url } : link,
+      ),
+    }));
+    return { ...fixture, groups };
+  };
+
+  test.each([
+    "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
+    "https://example.substack.com/embed",
+    "https://calendly.com/example",
+    "https://calendly.com/example/30min",
+  ])("003 C3 accepts the embed %s", async (url) => {
+    const profile = withEmbed(url);
+    respond = () => Response.json(profile);
+    expect<unknown>(await getProfile("learnwithparam")).toEqual({
+      state: "ok",
+      profile,
+    });
+  });
+
+  test.each([
+    "http://www.youtube-nocookie.com/embed/x",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "https://evil.example/embed/x",
+    "https://calendly.com.evil.example/x",
+    "https://evilsubstack.com/embed",
+    "https://user@calendly.com/x",
+    "https://calendly.com:8443/x",
+    "https://a.b.substack.com/embed",
+    "https://calendly.com/",
+    "https://calendly.com/x\n",
+    "https://calendly.com/../x",
+    "",
+  ])("003 C4 maps the embed %j to unavailable", async (url) => {
+    respond = () => Response.json(withEmbed(url));
+    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+  });
+
+  test.each([0, 2])("003 rejects an embed outside cards, group %d", async (group) => {
+    respond = () => Response.json(withEmbed("https://calendly.com/x", group));
+    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+  });
+
   test("W2 maps a network failure to unavailable", async () => {
     const closed = Bun.serve({ port: 0, fetch: () => new Response() });
     process.env.API_URL = closed.url.href;

@@ -7,6 +7,8 @@ pub struct Profile {
     pub username: &'static str,
     pub name: &'static str,
     pub bio: &'static str,
+    /// A path on the web app, or `None` when there is no photo.
+    pub avatar_url: Option<&'static str>,
     pub groups: &'static [Group],
 }
 
@@ -33,6 +35,8 @@ pub struct Link {
     pub description: Option<&'static str>,
     pub price_usd: Option<u32>,
     pub url: &'static str,
+    /// An allowlisted provider URL shows a widget; `None` shows an ordinary link.
+    pub embed_url: Option<&'static str>,
 }
 
 pub fn find(username: &str) -> Option<&'static Profile> {
@@ -57,6 +61,7 @@ const fn offer(
         description: Some(description),
         price_usd: Some(price_usd),
         url,
+        embed_url: None,
     }
 }
 
@@ -67,6 +72,7 @@ const fn social(id: &'static str, title: &'static str, url: &'static str) -> Lin
         description: None,
         price_usd: None,
         url,
+        embed_url: None,
     }
 }
 
@@ -74,6 +80,7 @@ static LEARNWITHPARAM: Profile = Profile {
     username: "learnwithparam",
     name: "Param Harrison",
     bio: "Founder at KaaS.team, engineering leader and Agentic AI educator.",
+    avatar_url: Some("/avatars/learnwithparam.jpg"),
     groups: &[
         Group {
             id: "buildcamp",

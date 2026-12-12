@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { Glob } from "bun";
 import analytics from "../../api/tests/fixtures/analytics.json";
 import fixture from "../../api/tests/fixtures/profile.json";
 
@@ -178,6 +179,80 @@ test.each([404, 500])(
   },
 );
 
+function withEmbed(title: string) {
+  const embed = {
+    id: "intro-video",
+    title,
+    description: null,
+    price_usd: null,
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    embed_url: "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
+  };
+  const [first, ...rest] = fixture.groups[1]!.links;
+  const groups = fixture.groups.map((group) =>
+    group.id === "workshops" ? { ...group, links: [first, embed, ...rest] } : group,
+  );
+  return { embed, first: first!, rest, profile: { ...fixture, groups } };
+}
+
+test("003 C5 C6 C7 renders an embed between two cards", async () => {
+  const { embed, first, rest, profile } = withEmbed("Intro video");
+  const { html } = await load(() => Response.json(profile));
+
+  const rel = "noopener noreferrer nofollow ugc";
+  const items = await select(html, "ul.cards > li > a, ul.cards > li > iframe");
+  expect<unknown>(
+    items.map(({ attrs }) => attrs.src ?? attrs.href),
+  ).toEqual([first.url, embed.embed_url, embed.url, ...rest.map(({ url }) => url)]);
+  expect(await select(html, "ul.cards > li")).toHaveLength(4);
+  expect(await select(html, "ul.cards")).toHaveLength(1);
+
+  expect(items[1]?.attrs).toMatchObject({
+    src: embed.embed_url,
+    title: "Intro video",
+    loading: "lazy",
+    referrerpolicy: "strict-origin-when-cross-origin",
+    sandbox:
+      "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox",
+  });
+  expect(items[2]?.text).toBe("Intro video");
+  expect(items[2]?.attrs).toMatchObject({ href: embed.url, rel });
+});
+
+test("C18 marks an embed's own link for the click script, in page order", async () => {
+  const { embed, first, rest, profile } = withEmbed("Intro video");
+  const { html } = await load(() => Response.json(profile));
+  const links = await select(html, "ul.cards a");
+  expect<unknown>(links.map(({ attrs }) => attrs["data-link-id"])).toEqual(
+    [first, embed, ...rest].map(({ id }) => id),
+  );
+});
+
+test("003 C8 escapes markup in an embed title", async () => {
+  const { profile } = withEmbed('"><script>alert(1)</script>');
+  const { html } = await load(() => Response.json(profile));
+  expect(await select(html, "iframe")).toHaveLength(1);
+  // Only the share and click scripts: the title adds no element.
+  expect(await select(html, "script")).toHaveLength(2);
+  const items = await select(html, "ul.cards > li > a");
+  expect(items[1]?.text).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+});
+
+test("003 C8 no source file uses set:html", async () => {
+  const src = `${webDir}src/`;
+  const files = [...new Glob("**/*").scanSync(src)];
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    expect({ file, found: (await Bun.file(src + file).text()).includes("set:html") })
+      .toEqual({ file, found: false });
+  }
+});
+
+test("003 C9 the standard fixture renders no iframe", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  expect(await select(html, "iframe")).toEqual([]);
+});
+
 test("does not render a group with no links", async () => {
   const profile = structuredClone(fixture);
   profile.groups[1]!.links = [];
@@ -303,4 +378,81 @@ test("C16 /stats shows HTML in visitor text as text", async () => {
   expect(await select(html, "img")).toEqual([]);
   expect(html.split("&lt;img src=x onerror=alert(1)&gt;")).toHaveLength(5);
   expect((await texts(html, "tbody td")).at(-1)).toBe("1,234");
+});
+
+test.each([
+  [200, () => Response.json(fixture)],
+  [404, () => Response.json({}, { status: 404 })],
+  [503, () => new Response("", { status: 500 })],
+])("favicon C1 the %d page links one SVG icon", async (expected, handler) => {
+  const { status, html } = await load(handler);
+  expect(status).toBe(expected);
+  const icons = await select(html, 'link[rel="icon"]');
+  expect(icons).toHaveLength(1);
+  expect(icons[0]?.attrs).toMatchObject({
+    href: "/favicon.svg",
+    type: "image/svg+xml",
+  });
+});
+
+test("favicon C2 the server sends the file without calling the API", async () => {
+  let apiCalls = 0;
+  respond = () => {
+    apiCalls++;
+    return Response.json(fixture);
+  };
+  const response = await fetch(`${origin}/favicon.svg`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("image/svg+xml");
+  expect(await response.text()).toContain("<svg");
+  expect(apiCalls).toBe(0);
+});
+
+test("avatar C3 renders one photo between the Share button and the name", async () => {
+  const avatar_url = "/avatars/someone.webp";
+  const { html } = await load(() => Response.json({ ...fixture, avatar_url }));
+  const images = await select(html, "img");
+  expect(images).toHaveLength(1);
+  expect(images[0]?.attrs).toMatchObject({
+    src: avatar_url,
+    alt: "Photo of Param Harrison",
+  });
+  const elements = await select(html, "#share-open, img, h1");
+  expect(elements.map(({ attrs, text }) => attrs.src ?? text)).toEqual([
+    "Share",
+    avatar_url,
+    "Param Harrison",
+  ]);
+});
+
+test("avatar C4 renders the default with an empty alt when there is no photo", async () => {
+  const { html } = await load(() =>
+    Response.json({ ...fixture, avatar_url: null }),
+  );
+  const images = await select(html, "img");
+  expect(images).toHaveLength(1);
+  expect(images[0]?.attrs).toMatchObject({
+    src: "/avatars/default.svg",
+    alt: "",
+  });
+});
+
+test.each(
+  [fixture.avatar_url, "/avatars/default.svg"].filter((path) => path !== null),
+)("avatar C5 the server sends %s without calling the API", async (path) => {
+  let apiCalls = 0;
+  respond = () => {
+    apiCalls++;
+    return Response.json(fixture);
+  };
+  const response = await fetch(origin + path);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("image/");
+  expect(apiCalls).toBe(0);
+});
+
+test.each([404, 500])("avatar C9 an API %d renders no avatar", async (status) => {
+  const { html } = await load(() => Response.json({}, { status }));
+  expect(await select(html, "h1")).toHaveLength(1);
+  expect(await select(html, "img")).toEqual([]);
 });

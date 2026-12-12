@@ -76,6 +76,12 @@
   /* Links page sizes, from spec/01-links.md */
   --page-width: 640px;
   --touch-target: 44px;
+  --avatar-size: 96px;
+
+  /* Embeds */
+  --embed-youtube-ratio: 16 / 9;
+  --embed-substack-height: 320px;
+  --embed-calendly-height: 700px;
 
   /* Share modal */
   --share-width: 400px;

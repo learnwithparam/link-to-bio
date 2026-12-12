@@ -18,6 +18,7 @@ This section is the source for the copy. Groups and links appear in this order.
 
 ### Header
 
+- Avatar: `/avatars/learnwithparam.jpg`, a photo of Param kept in `web/public/avatars/`
 - Name: `Param Harrison`
 - Bio: `Founder at KaaS.team, engineering leader and Agentic AI educator.`
 
@@ -68,6 +69,7 @@ GitHub was requested twice, as a link and as a social. It appears once, here.
   "username": "learnwithparam",
   "name": "Param Harrison",
   "bio": "...",
+  "avatar_url": "/avatars/learnwithparam.jpg",
   "groups": [
     {
       "id": "workshops",
@@ -88,12 +90,14 @@ GitHub was requested twice, as a link and as a social. It appears once, here.
 ```
 
 - Group ids are `buildcamp`, `workshops` and `social`. `layout` is `featured`, `cards` or `pills`.
+- `avatar_url` is a path on the web app, `/avatars/<file>`, or `null` when there is no photo.
 - `description` and `price_usd` are `null` on social links.
 - An unknown username returns 404 with `{"error": "profile_not_found"}`.
 
 ### Web
 
 - `/[username]` renders on request from the API, with no client JavaScript except the share script and the script that reports link clicks.
+- The avatar's `alt` is `Photo of Param Harrison`. A `null` `avatar_url` shows `/avatars/default.svg` with an empty `alt`.
 - `price_usd` renders as `$350` and `$1,350`. A `null` price or description renders no element.
 - Links open in the same tab with `rel="noopener noreferrer nofollow ugc"`.
 - An unknown username shows a "Profile not found" page with status 404.
@@ -106,6 +110,7 @@ GitHub was requested twice, as a link and as a social. It appears once, here.
 All values are tokens from `design.md`.
 
 ```text
+              (photo)
           Param Harrison
      Founder at KaaS.team, ...
 
@@ -129,6 +134,7 @@ All values are tokens from `design.md`.
 | Element | Surface | Text | Type | Shape |
 | --- | --- | --- | --- | --- |
 | Page | forest | white | `--text-body-lg` | one centered column, 640px max |
+| Avatar | forest | | | 96px circle: `--avatar-size`, `--radius-pill`, `--shadow-soft` |
 | Name (`h1`) | forest | lime | `--text-display-xl` | |
 | Bio | forest | white | `--text-body-lg` | |
 | Group title (`h2`) | forest | lime | `--text-heading-md` | |
@@ -136,13 +142,13 @@ All values are tokens from `design.md`.
 | Workshop card | white | ink, slate description | `--text-heading-sm` title | `--radius-lg`, `--space-5` padding |
 | Social pill | white | ink | `--text-body-lg` | `--radius-pill`, at least 44px tall |
 
-- Spacing: `--space-4` between cards, `--space-3` between pills, `--space-10` between groups, `--space-4` page gutter on mobile.
+- Spacing: `--space-4` under the avatar, `--space-4` between cards, `--space-3` between pills, `--space-10` between groups, `--space-4` page gutter on mobile.
 - The whole card is one link. Its title wraps and is never cut off. The price stays on one line, top right.
 - Each group is a `section` labelled by its `h2`, with its links in a `ul`.
 - Hover: `translateY(-2px)` with `--shadow-crisp`; white cards and pills turn lilac, the lilac card turns white. Press: `scale(0.985)`.
 - Focus: 2px lime outline, 3px offset. The offset puts it on the forest canvas.
 - Under `prefers-reduced-motion`, color changes stay and movement stops.
-- Social pills are text only. Icons and an avatar can come later.
+- Social pills are text only. Icons can come later.
 
 ## Testing criteria
 
